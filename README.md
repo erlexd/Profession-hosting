@@ -1,2 +1,148 @@
-# Profession-hosting
-temporary page hosting which enables used to export their professions to a webpage — then alows visitors to order crafts / wishlist missing recipes.
+# Profession Hosting
+
+Show your **World of Warcraft Forever** professions on your own web page, and let other players
+request crafts, enchants, and recipes you haven't learned yet.
+
+It has two parts:
+
+| Folder | What it is |
+| --- | --- |
+| `ProfessionHosting/` | The in-game addon. It records your skill levels, known recipes and recipes you're missing, and exports them as JSON. |
+| `docs/` | A static website for GitHub Pages. Visitors browse and search your recipes, then send a request as an in-game whisper, a GitHub issue or plain text. |
+
+## 1. Install the addon
+
+Copy the `ProfessionHosting` folder into your WoW Forever AddOns folder:
+
+```
+World of Warcraft\_forever_\Interface\AddOns\ProfessionHosting\ProfessionHosting.toc
+```
+
+The addon targets interface `16001`. If a client patch changes the number and the addon shows as
+"out of date", tick **Load out of date AddOns** on the character screen or update the number in
+`ProfessionHosting.toc`.
+
+## 2. Record your professions
+
+In game:
+
+1. **Open each profession window once** (and the Enchanting window). The addon reads every recipe and
+   prints `Profession Hosting: saved Tailoring 285/300 - 112 known…`.
+2. **Visit your profession trainers** (optional). The addon notes trainer recipes you haven't learned yet,
+   with the skill level and price they need.
+3. Repeat on your alts if you want them on the page too.
+
+Missing recipes come from two places:
+
+- If the client has the modern `C_TradeSkillUI` API, the profession window already lists unlearned
+  recipes with their source (drop, vendor, quest…). Those are all exported.
+- Otherwise the addon falls back to the classic API, which only reports known recipes. It then lists
+  missing recipes from what your trainers offer. You can also add full recipe lists yourself (see
+  [Recipe databases](#optional-recipe-databases)).
+
+Commands:
+
+| Command | Does |
+| --- | --- |
+| `/ph` | Open the export window with all characters |
+| `/ph me` | Export only the current character |
+| `/ph status` | List what's been recorded |
+| `/ph hide <name>` / `/ph show <name>` | Leave a character out of `/ph` or put it back |
+| `/ph forget <name>` | Delete a character's data |
+
+## 3. Publish the export
+
+Use whichever of these is easier for you.
+
+**Option A: copy and paste (no tools needed)**
+
+1. Type `/ph`. The export is already selected, so press **Ctrl+C**.
+2. On GitHub, open `docs/data/profile.json`, click the pencil (Edit), select everything, paste, and
+   **Commit changes**.
+
+**Option B: script**
+
+The addon also saves the export to its SavedVariables file every time you log out or `/reload`.
+With Python 3 installed:
+
+```bash
+python tools/import_savedvariables.py --wow "C:\Program Files (x86)\World of Warcraft\_forever_"
+```
+
+```bash
+git add docs/data/profile.json && git commit -m "Update professions" && git push
+```
+
+The page updates a minute or two after the commit.
+
+## 4. Turn on GitHub Pages (once)
+
+Repository **Settings → Pages → Build and deployment**: Source **Deploy from a branch**, branch `main`,
+folder `/docs`. Your page will be at `https://<your-user>.github.io/Profession-hosting/`.
+
+## 5. Configure the page
+
+Edit `docs/config.json`:
+
+| Key | Meaning |
+| --- | --- |
+| `siteTitle`, `tagline` | Heading and text at the top of the page |
+| `whisperTarget` | Character that visitors whisper. Empty means the character shown on the page |
+| `discord` | Your Discord name, shown next to the request options. Empty hides it |
+| `githubRepo` | `owner/repo` that receives "Post request on GitHub" issues. Empty hides the button |
+| `wowhead.enabled` | Link recipe and reagent names to Wowhead |
+| `wowhead.tooltips` | Show Wowhead hover tooltips and icons |
+| `wowhead.base` | Wowhead database to link to, e.g. `https://www.wowhead.com/classic` |
+| `recipeDatabases` | Optional extra recipe lists, see below |
+
+The included `docs/data/profile.json` is sample data (`"sample": true` shows a banner). It's replaced the
+first time you publish your own export.
+
+### How requests work
+
+GitHub Pages only serves static files, so the site can't store requests itself. Visitors build a
+request list on the page, then:
+
+- **Copy whisper**: copies a ready `/w YourName …` message, split into chat-sized lines, to paste in game.
+- **Post request on GitHub**: opens a pre-filled issue in this repo. Visitors need a free GitHub account,
+  and you get a notification. Requests stay open until you close them.
+- **Copy as plain text**: for Discord or anywhere else.
+
+The page also adds up the materials needed for the requested crafts, so people can bring their own.
+
+### Optional: recipe databases
+
+To list every recipe you're missing, including drops and vendor recipes that a classic-API client
+can't report, add a JSON file per profession and register it in `config.json`:
+
+```json
+"recipeDatabases": { "Enchanting": "data/recipes/enchanting.json" }
+```
+
+```json
+[
+  { "name": "Enchant Weapon - Crusader", "spellId": 20034, "source": "Drop: Scarlet Spellbinder", "minSkill": 300 }
+]
+```
+
+Each entry whose name isn't in your export is shown as "Not learned yet".
+
+## Export format
+
+```jsonc
+{
+  "format": "profession-hosting", "version": 1, "exportedAt": 1795384726,
+  "characters": [{
+    "name": "Yourname", "realm": "Forever", "class": "Mage", "classFile": "MAGE", "level": 60,
+    "professions": [{
+      "name": "Enchanting", "skill": 290, "maxSkill": 300,
+      "recipes": [{
+        "name": "Enchant Weapon - Crusader", "spellId": 20034,
+        "learned": true, "difficulty": "optimal", "category": "Weapon", // itemId for crafted items
+        "reagents": [{ "name": "Large Brilliant Shard", "itemId": 14344, "count": 4 }],
+        // not-learned recipes may also have: "source", "minSkill", "cost" (copper)
+      }]
+    }]
+  }]
+}
+```

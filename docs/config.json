@@ -1,0 +1,13 @@
+{
+  "siteTitle": "Crafting Services",
+  "tagline": "Browse my professions on World of Warcraft Forever and request crafts, enchants or recipes.",
+  "whisperTarget": "",
+  "discord": "",
+  "githubRepo": "erlexd/Profession-hosting",
+  "wowhead": {
+    "enabled": true,
+    "tooltips": true,
+    "base": "https://www.wowhead.com/classic"
+  },
+  "recipeDatabases": {}
+}

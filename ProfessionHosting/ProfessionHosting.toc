@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Profession Hosting
+## Notes: Export your professions, known recipes and missing recipes to your own web page. Type /ph
+## Author: erlexd
+## Version: 1.0.0
+## SavedVariables: ProfessionHostingDB
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+
+Json.lua
+Scanner.lua
+ExportFrame.lua
+Core.lua

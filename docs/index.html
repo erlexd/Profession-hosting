@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crafting Services</title>
+  <meta name="description" content="Browse my World of Warcraft Forever professions and request crafts or recipes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <h1 id="site-title">Crafting Services</h1>
+        <p id="tagline" class="muted"></p>
+      </div>
+      <div id="char-card" class="char-card"></div>
+    </div>
+  </header>
+
+  <div id="sample-banner" class="wrap" hidden><div class="banner">
+    You're looking at <strong>sample data</strong>. Install the addon, type <code>/ph</code> in game and paste the export into
+    <code>docs/data/profile.json</code> to show your own professions.
+  </div></div>
+
+  <main class="wrap layout">
+    <nav id="prof-list" class="prof-list" aria-label="Professions"></nav>
+
+    <section class="content" aria-live="polite">
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="search" placeholder="Search all recipes and materials…" autocomplete="off">
+        </label>
+        <div class="seg" id="filter" role="group" aria-label="Show">
+          <button type="button" data-filter="all">All</button>
+          <button type="button" data-filter="known">Can craft</button>
+          <button type="button" data-filter="missing">Not learned</button>
+        </div>
+      </div>
+      <div id="prof-head"></div>
+      <div id="recipes"></div>
+    </section>
+  </main>
+
+  <footer class="wrap footer muted">
+    Exported with the Profession Hosting addon for World of Warcraft Forever.
+    <span id="footer-updated"></span>
+  </footer>
+
+  <button type="button" id="basket-btn" class="basket-fab" aria-controls="drawer" aria-expanded="false">
+    Requests <span id="basket-count" class="count">0</span>
+  </button>
+
+  <div id="drawer-backdrop" class="backdrop" hidden></div>
+  <aside id="drawer" class="drawer" aria-label="Your requests" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Your requests</h2>
+      <button type="button" id="drawer-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="drawer-body">
+      <p id="basket-empty" class="muted">Nothing here yet. Use <strong>Request</strong> on a recipe to add it.</p>
+      <ul id="basket-items" class="basket-items"></ul>
+
+      <div id="mats" class="mats" hidden>
+        <h3>Materials for these crafts</h3>
+        <p class="muted small">Bringing your own materials is usually the fastest way to get it made.</p>
+        <ul id="mats-list"></ul>
+      </div>
+
+      <div id="request-form" class="request-form" hidden>
+        <label>Your character name
+          <input id="req-name" type="text" maxlength="40" placeholder="e.g. Thrallsbuddy" autocomplete="off">
+        </label>
+        <label>Note <span class="muted">(optional)</span>
+          <textarea id="req-note" rows="2" maxlength="300" placeholder="Bringing mats, tip offered, best time to meet…"></textarea>
+        </label>
+
+        <h3>Send it</h3>
+        <div id="whisper-box" class="whisper-box"></div>
+        <div class="send-actions">
+          <a id="gh-issue" class="btn" target="_blank" rel="noopener" hidden>Post request on GitHub</a>
+          <button type="button" id="copy-text" class="btn">Copy as plain text</button>
+          <button type="button" id="clear-basket" class="btn ghost">Clear list</button>
+        </div>
+        <p id="contact-extra" class="muted small"></p>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

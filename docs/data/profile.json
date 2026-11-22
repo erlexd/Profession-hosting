@@ -1,0 +1,374 @@
+{
+ "sample": true,
+ "characters": [
+  {
+   "class": "Mage",
+   "classFile": "MAGE",
+   "faction": "Alliance",
+   "level": 60,
+   "name": "Yourname",
+   "professions": [
+    {
+     "maxSkill": 300,
+     "name": "Enchanting",
+     "recipes": [
+      {
+       "difficulty": "medium",
+       "learned": true,
+       "name": "Enchant Boots - Minor Speed",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 11177,
+         "name": "Small Radiant Shard"
+        },
+        {
+         "count": 1,
+         "itemId": 7909,
+         "name": "Aquamarine"
+        },
+        {
+         "count": 1,
+         "itemId": 2772,
+         "name": "Iron Ore"
+        }
+       ],
+       "spellId": 13890
+      },
+      {
+       "difficulty": "trivial",
+       "learned": true,
+       "name": "Enchant Bracer - Minor Health",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 10940,
+         "name": "Strange Dust"
+        }
+       ],
+       "spellId": 7418
+      },
+      {
+       "difficulty": "trivial",
+       "learned": true,
+       "name": "Enchant Chest - Minor Health",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 10940,
+         "name": "Strange Dust"
+        }
+       ],
+       "spellId": 7420
+      },
+      {
+       "difficulty": "optimal",
+       "learned": true,
+       "name": "Enchant Weapon - Crusader",
+       "reagents": [
+        {
+         "count": 4,
+         "itemId": 14344,
+         "name": "Large Brilliant Shard"
+        },
+        {
+         "count": 2,
+         "itemId": 12811,
+         "name": "Righteous Orb"
+        }
+       ],
+       "spellId": 20034
+      },
+      {
+       "difficulty": "trivial",
+       "itemId": 6218,
+       "learned": true,
+       "name": "Runed Copper Rod",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 6217,
+         "name": "Copper Rod"
+        },
+        {
+         "count": 1,
+         "itemId": 10940,
+         "name": "Strange Dust"
+        },
+        {
+         "count": 1,
+         "itemId": 10938,
+         "name": "Lesser Magic Essence"
+        }
+       ],
+       "spellId": 7421
+      },
+      {
+       "cost": 30000,
+       "learned": false,
+       "minSkill": 260,
+       "name": "Enchant Boots - Greater Stamina",
+       "reagents": [],
+       "source": "Trainer"
+      },
+      {
+       "cost": 28000,
+       "learned": false,
+       "minSkill": 255,
+       "name": "Enchant Bracer - Greater Intellect",
+       "reagents": [],
+       "source": "Trainer"
+      },
+      {
+       "cost": 48000,
+       "learned": false,
+       "minSkill": 295,
+       "name": "Enchant Chest - Major Health",
+       "reagents": [],
+       "source": "Trainer"
+      }
+     ],
+     "scannedAt": 1795384994,
+     "skill": 290
+    },
+    {
+     "maxSkill": 300,
+     "name": "Alchemy",
+     "recipes": [
+      {
+       "category": "Elixirs",
+       "difficulty": "optimal",
+       "itemId": 13452,
+       "learned": true,
+       "name": "Elixir of the Mongoose",
+       "reagents": [
+        {
+         "count": 2,
+         "itemId": 13465,
+         "name": "Mountain Silversage"
+        },
+        {
+         "count": 2,
+         "itemId": 13466,
+         "name": "Plaguebloom"
+        },
+        {
+         "count": 1,
+         "itemId": 8925,
+         "name": "Crystal Vial"
+        }
+       ],
+       "spellId": 17571
+      },
+      {
+       "category": "Potions",
+       "difficulty": "medium",
+       "itemId": 13446,
+       "learned": true,
+       "name": "Major Healing Potion",
+       "reagents": [
+        {
+         "count": 2,
+         "itemId": 13464,
+         "name": "Golden Sansam"
+        },
+        {
+         "count": 1,
+         "itemId": 13465,
+         "name": "Mountain Silversage"
+        },
+        {
+         "count": 1,
+         "itemId": 8925,
+         "name": "Crystal Vial"
+        }
+       ],
+       "spellId": 17556
+      },
+      {
+       "category": "Transmutes",
+       "difficulty": "medium",
+       "itemId": 12360,
+       "learned": true,
+       "name": "Transmute: Arcanite",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 12359,
+         "name": "Thorium Bar"
+        },
+        {
+         "count": 1,
+         "itemId": 12363,
+         "name": "Arcane Crystal"
+        }
+       ],
+       "spellId": 17187
+      },
+      {
+       "category": "Flasks",
+       "itemId": 13510,
+       "learned": false,
+       "name": "Flask of the Titans",
+       "reagents": [
+        {
+         "count": 30,
+         "itemId": 8846,
+         "name": "Gromsblood"
+        },
+        {
+         "count": 10,
+         "itemId": 13423,
+         "name": "Stonescale Oil"
+        },
+        {
+         "count": 1,
+         "itemId": 13468,
+         "name": "Black Lotus"
+        },
+        {
+         "count": 1,
+         "itemId": 18256,
+         "name": "Imbued Vial"
+        }
+       ],
+       "source": "Drop: Upper Blackrock Spire",
+       "spellId": 17635
+      },
+      {
+       "category": "Potions",
+       "itemId": 13457,
+       "learned": false,
+       "name": "Greater Fire Protection Potion",
+       "reagents": [
+        {
+         "count": 1,
+         "itemId": 7068,
+         "name": "Elemental Fire"
+        },
+        {
+         "count": 1,
+         "itemId": 13463,
+         "name": "Dreamfoil"
+        },
+        {
+         "count": 1,
+         "itemId": 8925,
+         "name": "Crystal Vial"
+        }
+       ],
+       "source": "Drop: Fireguard Destroyer\nZone: Blackrock Depths",
+       "spellId": 17574
+      }
+     ],
+     "scannedAt": 1795384994,
+     "skill": 300
+    },
+    {
+     "maxSkill": 300,
+     "name": "Tailoring",
+     "recipes": [
+      {
+       "category": "Bag",
+       "difficulty": "medium",
+       "itemId": 14155,
+       "learned": true,
+       "name": "Mooncloth Bag",
+       "reagents": [
+        {
+         "count": 4,
+         "itemId": 14342,
+         "name": "Mooncloth"
+        },
+        {
+         "count": 1,
+         "itemId": 14341,
+         "name": "Rune Thread"
+        }
+       ]
+      },
+      {
+       "category": "Bag",
+       "difficulty": "easy",
+       "itemId": 14046,
+       "learned": true,
+       "name": "Runecloth Bag",
+       "reagents": [
+        {
+         "count": 5,
+         "itemId": 14048,
+         "name": "Bolt of Runecloth"
+        },
+        {
+         "count": 2,
+         "itemId": 8170,
+         "name": "Rugged Leather"
+        },
+        {
+         "count": 1,
+         "itemId": 14341,
+         "name": "Rune Thread"
+        }
+       ]
+      },
+      {
+       "category": "Cloth",
+       "difficulty": "trivial",
+       "itemId": 14048,
+       "learned": true,
+       "name": "Bolt of Runecloth",
+       "reagents": [
+        {
+         "count": 4,
+         "itemId": 14047,
+         "name": "Runecloth"
+        }
+       ]
+      },
+      {
+       "category": "Cloth",
+       "difficulty": "optimal",
+       "itemId": 14342,
+       "learned": true,
+       "name": "Mooncloth",
+       "reagents": [
+        {
+         "count": 2,
+         "itemId": 14256,
+         "name": "Felcloth"
+        }
+       ]
+      }
+     ],
+     "scannedAt": 1795384994,
+     "skill": 285
+    },
+    {
+     "maxSkill": 225,
+     "name": "Cooking",
+     "recipes": [],
+     "skill": 225
+    },
+    {
+     "maxSkill": 225,
+     "name": "Fishing",
+     "recipes": [],
+     "skill": 150
+    },
+    {
+     "maxSkill": 300,
+     "name": "Mining",
+     "recipes": [],
+     "skill": 300
+    }
+   ],
+   "race": "Gnome",
+   "realm": "Forever",
+   "updatedAt": 1795384994
+  }
+ ],
+ "exportedAt": 1795384994,
+ "format": "profession-hosting",
+ "game": "World of Warcraft Forever",
+ "version": 1
+}
