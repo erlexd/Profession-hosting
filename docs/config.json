@@ -4,6 +4,7 @@
   "whisperTarget": "",
   "discord": "",
   "githubRepo": "erlexd/Profession-hosting",
+  "uploadApi": "",
   "armoryUrl": "",
   "wowhead": {
     "enabled": true,

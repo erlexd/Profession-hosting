@@ -22,6 +22,7 @@
     <nav class="wrap tabs" role="tablist" aria-label="Views">
       <button type="button" role="tab" data-view="recipes" aria-selected="true">Recipes</button>
       <button type="button" role="tab" data-view="characters" aria-selected="false">Characters &amp; realms <span id="tab-count" class="count"></span></button>
+      <button type="button" role="tab" data-view="upload" aria-selected="false" id="tab-upload" hidden>Upload</button>
     </nav>
   </header>
 
@@ -61,6 +62,46 @@
     </div>
     <p id="dir-stats" class="muted small"></p>
     <div id="dir-results"></div>
+  </main>
+
+  <main id="view-upload" class="wrap upload" hidden>
+    <section class="upload-card">
+      <h2>Upload your professions</h2>
+      <ol class="steps">
+        <li>Install the <strong>Profession Hosting</strong> addon and open each of your profession windows once in game.</li>
+        <li>Type <code>/ph me</code> and press <strong>Ctrl+C</strong> to copy your export. Paste it below.
+          Or choose the addon's saved file: <code>WTF\Account\&lt;ACCOUNT&gt;\SavedVariables\ProfessionHosting.lua</code> (written when you log out).</li>
+        <li>Pick your character and upload. Your professions appear on this site right away.</li>
+      </ol>
+
+      <label class="field">Profession export
+        <textarea id="up-text" rows="5" spellcheck="false" placeholder='Paste the text from /ph here. It starts with {"characters":'></textarea>
+      </label>
+      <div class="file-row">
+        <label class="btn" for="up-file">Choose file…</label>
+        <input type="file" id="up-file" accept=".json,.lua,.txt" class="visually-hidden">
+        <span id="up-file-name" class="muted small">No file chosen</span>
+      </div>
+      <div id="up-parsed" class="parsed" hidden></div>
+
+      <div class="field-row">
+        <label class="field">Character name
+          <input id="up-name" type="text" maxlength="12" autocomplete="off" placeholder="e.g. Yourname">
+        </label>
+        <label class="field">Realm
+          <input id="up-realm" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Forever">
+        </label>
+      </div>
+      <label class="field">Edit key <span class="muted">(only when updating a character you uploaded before)</span>
+        <input id="up-key" type="text" autocomplete="off" spellcheck="false" placeholder="Remembered automatically in this browser">
+      </label>
+
+      <div class="upload-actions">
+        <button type="button" id="up-submit" class="btn primary">Upload</button>
+        <button type="button" id="up-delete" class="btn ghost">Remove this character</button>
+      </div>
+      <div id="up-result" class="up-result" role="status"></div>
+    </section>
   </main>
 
   <footer class="wrap footer muted">

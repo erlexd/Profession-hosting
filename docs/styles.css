@@ -155,6 +155,34 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
 .chip:hover { border-color: var(--gold); }
 .chip .muted { font-weight: 400; }
 
+/* Upload */
+.upload { padding-top: 24px; padding-bottom: 32px; }
+.upload-card { max-width: 760px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.upload-card h2 { font-family: var(--display); color: var(--gold); margin: 0 0 8px; font-size: 22px; }
+.steps { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.steps li { margin: 6px 0; }
+.steps code { overflow-wrap: anywhere; }
+.field { display: block; margin-top: 14px; font-size: 14px; }
+.field input, .field textarea { display: block; width: 100%; margin-top: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 16px; }
+.field textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; resize: vertical; }
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--gold); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.file-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.file-row:focus-within .btn { border-color: var(--gold); }
+.parsed { margin-top: 12px; font-size: 14px; }
+.parsed .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); }
+.parsed.error { color: var(--danger); }
+.upload-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.up-result { margin-top: 14px; font-size: 14px; }
+.up-result .ok, .up-result .err { border-radius: 8px; padding: 12px 14px; border: 1px solid; }
+.up-result .ok { border-color: #3e6b2a; background: rgba(79, 192, 79, 0.08); }
+.up-result .err { border-color: #7a3328; background: rgba(224, 108, 90, 0.08); color: #f1b2a8; }
+.keybox { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+.keybox code { font-size: 15px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--gold); overflow-wrap: anywhere; }
+.btn[disabled] { opacity: 0.6; cursor: progress; }
+
 .footer { padding-bottom: 90px; font-size: 13px; }
 
 /* Basket */
@@ -212,6 +240,10 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   .who-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 @media (max-width: 520px) {
+  .field-row { grid-template-columns: 1fr; gap: 0; }
+  .upload-card { padding: 16px; }
+}
+@media (max-width: 520px) {
   .recipe { grid-template-columns: 10px minmax(0, 1fr); }
   .recipe .req-btn { grid-column: 2; justify-self: start; }
   .mats ul { columns: 1; }
@@ -221,3 +253,4 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-
   .drawer { transition: none; }
   .basket-fab.bump { animation: none; }
 }
+.parsed .chip { text-align: left; flex-wrap: wrap; border-radius: 12px; }

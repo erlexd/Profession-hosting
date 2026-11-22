@@ -1,0 +1,16 @@
+# Cloudflare Worker that stores uploaded profession data in R2.
+# Setup steps: see worker/README.md
+name = "profession-hosting-upload"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "profession-hosting"
+
+[vars]
+# Sites allowed to upload (comma-separated). Put your GitHub Pages address here.
+ALLOWED_ORIGINS = "https://erlexd.github.io"
+
+# Optional admin key (lets you update or delete any character):
+#   npx wrangler secret put ADMIN_KEY

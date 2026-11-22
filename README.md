@@ -9,6 +9,7 @@ It has two parts:
 | --- | --- |
 | `ProfessionHosting/` | The in-game addon. It records your skill levels, known recipes and recipes you're missing, and exports them as JSON. |
 | `docs/` | A static website for GitHub Pages. Visitors browse and search your recipes, browse every character by realm, then send a request as an in-game whisper, a GitHub issue or plain text. |
+| `worker/` | Optional upload server (Cloudflare Worker + R2 bucket). With it, players upload their own export on the site's **Upload** tab, one stored file per character. |
 | `tools/` | `import_savedvariables.py` copies the addon's export into the site. `battlenet_sync.py` pulls professions from the Battle.net API (once Blizzard supports WoW Forever, see below). |
 
 ## 1. Install the addon
@@ -55,13 +56,24 @@ Commands:
 
 Use whichever of these is easier for you.
 
-**Option A: copy and paste (no tools needed)**
+**Option A: Upload tab (recommended)**
+
+Set up the upload server once (see [`worker/README.md`](worker/README.md)). Then anyone, you included:
+
+1. Types `/ph me` in game and presses **Ctrl+C**, or picks the addon's SavedVariables file
+   (`WTF\Account\<ACCOUNT>\SavedVariables\ProfessionHosting.lua`).
+2. Opens the site's **Upload** tab, pastes it, checks the character name and realm, and clicks **Upload**.
+
+Each character is stored on its own. The first upload gives an **edit key**, which is needed to update
+or remove that character later. The uploader's browser remembers it.
+
+**Option B: paste into the repo (no server needed)**
 
 1. Type `/ph`. The export is already selected, so press **Ctrl+C**.
 2. On GitHub, open `docs/data/profile.json`, click the pencil (Edit), select everything, paste, and
    **Commit changes**.
 
-**Option B: script**
+**Option C: script**
 
 The addon also saves the export to its SavedVariables file every time you log out or `/reload`.
 With Python 3 installed:
@@ -95,7 +107,8 @@ Edit `docs/config.json`:
 | `wowhead.tooltips` | Show Wowhead hover tooltips and icons |
 | `wowhead.base` | Wowhead database to link to, e.g. `https://www.wowhead.com/classic` |
 | `recipeDatabases` | Optional extra recipe lists, see below |
-| `dataFiles` | Export files to show. Default `["data/profile.json"]`. Add more to host friends or guildmates, see below |
+| `uploadApi` | Address of your upload Worker. Empty hides the Upload tab. See [`worker/README.md`](worker/README.md) |
+| `dataFiles` | Export files to show. Default `["data/profile.json"]`. Use `[]` to show only uploaded characters |
 | `armoryUrl` | Optional link to each character's official Armory page. Placeholders: `{name}`, `{nameLower}`, `{realm}`, `{realmSlug}` |
 | `battlenet` | Battle.net API sync, see below |
 
@@ -120,8 +133,8 @@ The second tab lists every character in the site's data, grouped by realm, with 
 skill levels. Visitors can filter by realm and profession, and search by character, guild or recipe.
 A recipe search shows **who can craft it**, best skill first. Clicking a character or crafter opens their recipes.
 
-To host more than your own alts (a guild or friends' crafting page), have each person send you their
-`/ph` export, save it as e.g. `docs/data/friends/leafy.json`, and list it in `config.json`:
+To host more than your own alts (a guild or friends' crafting page), the easiest way is the Upload tab.
+Without the upload server, have each person send you their `/ph` export, save it as e.g. `docs/data/friends/leafy.json`, and list it in `config.json`:
 
 ```json
 "dataFiles": ["data/profile.json", "data/friends/leafy.json"]
@@ -191,8 +204,12 @@ python tests/run_addon_test.py
 python tests/test_battlenet_sync.py
 ```
 
+```bash
+cd worker && npm test
+```
+
 The first runs the addon against a fake WoW API (`--write-sample` regenerates the sample data). The second runs
-the Battle.net sync against a fake Blizzard API.
+the Battle.net sync against a fake Blizzard API. The third runs the upload Worker against an in-memory bucket.
 
 ## Export format
 

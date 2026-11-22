@@ -4,6 +4,7 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const STORAGE_KEY = "profession-hosting:v1";
+  const KEYS_KEY = "profession-hosting:edit-keys";
   const WHISPER_LIMIT = 240; // WoW chat messages are capped at 255 characters.
 
   const CLASS_COLORS = {
@@ -29,6 +30,7 @@
     query: "",
     view: "recipes",
     dir: { realm: "", prof: "", query: "" },
+    upload: { data: null },
     basket: [],
     name: "",
     note: "",
@@ -217,7 +219,8 @@
     const idx = chars().findIndex((x) => charKey(x).toLowerCase() === c);
     if (idx >= 0) state.charIndex = idx;
     if (h.get("p")) state.prof = h.get("p");
-    state.view = h.get("v") === "characters" ? "characters" : "recipes";
+    const v = h.get("v");
+    state.view = v === "characters" || (v === "upload" && uploadApi()) ? v : "recipes";
     state.dir.realm = h.get("dr") || "";
     state.dir.prof = h.get("dp") || "";
     state.dir.query = h.get("dq") || "";
@@ -232,6 +235,8 @@
       if (state.dir.realm) h.set("dr", state.dir.realm);
       if (state.dir.prof) h.set("dp", state.dir.prof);
       if (state.dir.query) h.set("dq", state.dir.query);
+    } else if (state.view === "upload") {
+      h.set("v", "upload");
     } else {
       if (state.charIndex && currentChar()) h.set("c", charKey(currentChar()));
       if (currentProf()) h.set("p", currentProf().name);
@@ -281,6 +286,8 @@
     $("#tab-count").textContent = chars().length;
     $("#view-recipes").hidden = state.view !== "recipes";
     $("#view-characters").hidden = state.view !== "characters";
+    $("#view-upload").hidden = state.view !== "upload";
+    $("#tab-upload").hidden = !uploadApi();
     $("#char-card").hidden = state.view !== "recipes" || !currentChar();
   }
 
@@ -379,6 +386,15 @@
   function renderRecipes() {
     const head = $("#prof-head"), out = $("#recipes");
     const q = state.query.trim().toLowerCase();
+
+    if (!chars().length) {
+      head.innerHTML = "";
+      renderFilterCounts([]);
+      out.innerHTML = `<div class="empty">No profession data here yet.<br><span class="small">${uploadApi()
+        ? 'Be the first: <a href="#v=upload" data-goto-upload>upload your professions</a>.'
+        : "Type <code>/ph</code> in game and save the export as <code>docs/data/profile.json</code>."}</span></div>`;
+      return;
+    }
 
     if (!professions().length) {
       head.innerHTML = "";
@@ -554,6 +570,228 @@
     $("#dir-results").addEventListener("click", (e) => {
       const b = e.target.closest("[data-open]");
       if (b) openCharacter(+b.dataset.open, b.dataset.prof, b.dataset.recipe);
+    });
+  }
+
+  // ---------------------------------------------------------------- upload
+  const uploadApi = () => String(state.config.uploadApi || "").trim().replace(/\/+$/, "");
+  const fold = (x) => String(x || "").normalize("NFC").trim().toLowerCase();
+  const sameChar = (c, name, realm) => fold(c.name) === fold(name) && fold(c.realm) === fold(realm);
+
+  function readKeys() {
+    try { return JSON.parse(localStorage.getItem(KEYS_KEY) || "{}") || {}; } catch { return {}; }
+  }
+  function writeKey(name, realm, key) {
+    const keys = readKeys();
+    const k = `${fold(name)}|${fold(realm)}`;
+    if (key) keys[k] = key; else delete keys[k];
+    try { localStorage.setItem(KEYS_KEY, JSON.stringify(keys)); } catch { /* ignore */ }
+  }
+  const storedKey = (name, realm) => readKeys()[`${fold(name)}|${fold(realm)}`] || "";
+
+  // Decodes the Lua string literal starting at text[start] (a double quote).
+  function readLuaString(text, start) {
+    const simple = { n: 10, t: 9, r: 13, a: 7, b: 8, f: 12, v: 11, "\\": 92, '"': 34, "'": 39, "\n": 10 };
+    const enc = new TextEncoder();
+    const bytes = [];
+    let i = start + 1;
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === '"') return new TextDecoder().decode(new Uint8Array(bytes));
+      if (ch === "\\") {
+        const n = text[i + 1];
+        if (n in simple) { bytes.push(simple[n]); i += 2; continue; }
+        const m = /^\d{1,3}/.exec(text.slice(i + 1, i + 4));
+        if (!m) throw new Error("bad escape");
+        bytes.push(+m[0]);
+        i += 1 + m[0].length;
+        continue;
+      }
+      const cp = String.fromCodePoint(text.codePointAt(i));
+      for (const b of enc.encode(cp)) bytes.push(b);
+      i += cp.length;
+    }
+    throw new Error("unterminated string");
+  }
+
+  // Accepts the text from /ph or the addon's SavedVariables file.
+  function parseExport(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return null;
+    let data;
+    try {
+      const m = /\["lastExport"\]\s*=\s*"/.exec(text);
+      data = JSON.parse(m ? readLuaString(text, m.index + m[0].length - 1) : text);
+    } catch {
+      if (/ProfessionHostingDB/.test(text)) throw new Error("This SavedVariables file has no export yet. Open your profession windows in game, then log out and try again.");
+      throw new Error("Couldn't read that. In game, type /ph me, press Ctrl+C, and paste all of it here.");
+    }
+    if (!data || data.format !== "profession-hosting" || !Array.isArray(data.characters)) {
+      throw new Error("That isn't a Profession Hosting export. Type /ph me in game and copy the text.");
+    }
+    return data;
+  }
+
+  function fillCharacter(name, realm) {
+    $("#up-name").value = name || "";
+    $("#up-realm").value = realm || "";
+    $("#up-key").value = storedKey(name, realm);
+    renderParsed();
+  }
+
+  function renderParsed() {
+    const box = $("#up-parsed");
+    let data = null, error = null;
+    try { data = state.upload.data || parseExport($("#up-text").value); } catch (e) { error = e.message; }
+    box.classList.toggle("error", Boolean(error));
+    if (error) { box.hidden = false; box.textContent = error; return; }
+    if (!data) { box.hidden = true; return; }
+    const name = $("#up-name").value, realm = $("#up-realm").value;
+    box.hidden = false;
+    box.innerHTML = `${data.characters.length === 1 ? "Found 1 character" : `Found ${data.characters.length} characters. Pick the one to upload`}:
+      <div class="chips">${data.characters.map((c, i) => `
+        <button type="button" class="chip" data-pick="${i}" aria-pressed="${sameChar(c, name, realm)}">
+          <span style="color:${classColor(c)}">${esc(c.name)}</span>
+          <span class="muted">${esc(c.realm)} · ${(c.professions || []).map((p) => `${esc(p.name)} ${esc(p.skill ?? "?")}`).join(", ") || "no professions"}</span>
+        </button>`).join("")}</div>`;
+  }
+
+  function onExportChanged(data) {
+    state.upload.data = data;
+    if (data && data.characters.length === 1) {
+      const c = data.characters[0];
+      fillCharacter(c.name, c.realm);
+    } else {
+      renderParsed();
+    }
+  }
+
+  function uploadMessage(kind, html) {
+    $("#up-result").innerHTML = `<div class="${kind}">${html}</div>`;
+  }
+
+  async function submitUpload() {
+    const name = $("#up-name").value.trim(), realm = $("#up-realm").value.trim();
+    let data;
+    try { data = state.upload.data || parseExport($("#up-text").value); } catch (e) { return uploadMessage("err", esc(e.message)); }
+    if (!data) return uploadMessage("err", "Paste your export or choose the addon's file first.");
+    if (!name || !realm) return uploadMessage("err", "Enter your character name and realm.");
+    const found = data.characters.find((c) => sameChar(c, name, realm));
+    if (!found) return uploadMessage("err", `This export doesn't contain ${esc(name)} – ${esc(realm)}. Pick one of the characters listed above.`);
+
+    const btn = $("#up-submit");
+    $("#up-result").innerHTML = "";
+    btn.disabled = true;
+    btn.textContent = "Uploading…";
+    try {
+      const res = await fetch(`${uploadApi()}/characters`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, realm, editKey: $("#up-key").value.trim() || undefined, data: { ...data, characters: [found] } }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return uploadMessage("err", esc(body.error || `Upload failed (HTTP ${res.status}).`));
+      if (body.editKey) {
+        writeKey(name, realm, body.editKey);
+        $("#up-key").value = body.editKey;
+      }
+      const c = body.character || {};
+      uploadMessage("ok", `<strong>${body.created ? "Uploaded" : "Updated"} ${esc(c.name || name)} – ${esc(c.realm || realm)}</strong>: ${esc(c.professions)} professions, ${esc(c.recipes)} recipes.
+        ${body.editKey ? `<p>Your <strong>edit key</strong>. Save it somewhere safe: you need it to update or remove this character from another browser.</p>
+          <div class="keybox"><code>${esc(body.editKey)}</code><button type="button" class="btn" data-copy-key="${esc(body.editKey)}">Copy key</button></div>
+          <p class="muted small">This browser remembers it for you.</p>` : ""}
+        <p><button type="button" class="btn primary" data-view-char="${esc(c.name || name)}|${esc(c.realm || realm)}">See it on the site</button></p>`);
+      await loadData();
+      renderTabs();
+    } catch (e) {
+      uploadMessage("err", "Couldn't reach the upload server. Check your connection and try again.");
+      console.error(e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Upload";
+    }
+  }
+
+  async function deleteUpload() {
+    const name = $("#up-name").value.trim(), realm = $("#up-realm").value.trim();
+    const key = $("#up-key").value.trim();
+    if (!name || !realm) return uploadMessage("err", "Enter the character name and realm to remove.");
+    if (!key) return uploadMessage("err", "Enter the character's edit key to remove it.");
+    if (!confirm(`Remove ${name} – ${realm} from this site?`)) return;
+    $("#up-result").innerHTML = "";
+    try {
+      const res = await fetch(`${uploadApi()}/characters/${encodeURIComponent(realm)}/${encodeURIComponent(name)}`, {
+        method: "DELETE",
+        headers: { "X-Edit-Key": key },
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return uploadMessage("err", esc(body.error || `Couldn't remove it (HTTP ${res.status}).`));
+      writeKey(name, realm, null);
+      $("#up-key").value = "";
+      uploadMessage("ok", `Removed ${esc(name)} – ${esc(realm)}.`);
+      await loadData();
+      state.charIndex = 0;
+      renderTabs();
+    } catch {
+      uploadMessage("err", "Couldn't reach the upload server. Check your connection and try again.");
+    }
+  }
+
+  function bindUpload() {
+    let timer;
+    $("#up-text").addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        state.upload.data = null;
+        let data = null;
+        try { data = parseExport($("#up-text").value); } catch { /* shown by renderParsed */ }
+        if (data) onExportChanged(data); else renderParsed();
+      }, 250);
+    });
+    $("#up-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      $("#up-file-name").textContent = file.name;
+      if (file.size > 5 * 1024 * 1024) return uploadMessage("err", "That file is too large.");
+      try {
+        const data = parseExport(await file.text());
+        $("#up-text").value = JSON.stringify(data);
+        $("#up-result").innerHTML = "";
+        onExportChanged(data);
+      } catch (err) {
+        state.upload.data = null;
+        uploadMessage("err", esc(err.message));
+      }
+    });
+    $("#up-parsed").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pick]");
+      const data = state.upload.data || (() => { try { return parseExport($("#up-text").value); } catch { return null; } })();
+      if (b && data) {
+        const c = data.characters[+b.dataset.pick];
+        fillCharacter(c.name, c.realm);
+      }
+    });
+    for (const id of ["#up-name", "#up-realm"]) {
+      $(id).addEventListener("input", () => {
+        const k = storedKey($("#up-name").value, $("#up-realm").value);
+        if (k) $("#up-key").value = k;
+        renderParsed();
+      });
+    }
+    $("#up-submit").addEventListener("click", submitUpload);
+    $("#up-delete").addEventListener("click", deleteUpload);
+    $("#up-result").addEventListener("click", (e) => {
+      const copyBtn = e.target.closest("[data-copy-key]");
+      if (copyBtn) return copy(copyBtn.dataset.copyKey);
+      const view = e.target.closest("[data-view-char]");
+      if (view) {
+        const [name, realm] = view.dataset.viewChar.split("|");
+        const i = chars().findIndex((c) => sameChar(c, name, realm));
+        if (i >= 0) openCharacter(i);
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("[data-goto-upload]")) { e.preventDefault(); state.view = "upload"; render(); }
     });
   }
 
@@ -764,6 +1002,8 @@
     renderTabs();
     if (state.view === "characters") {
       renderDirectory();
+    } else if (state.view === "upload") {
+      renderParsed();
     } else {
       renderProfList();
       renderRecipes();
@@ -791,6 +1031,7 @@
       render();
     });
     bindDirectory();
+    bindUpload();
     $("#prof-list").addEventListener("click", (e) => {
       const btn = e.target.closest(".prof-btn");
       if (!btn) return;
@@ -861,6 +1102,24 @@
     });
   }
 
+  // Static export files, the Battle.net sync file and the upload API are all
+  // loaded and merged into one character list.
+  async function loadData() {
+    const cfg = state.config;
+    const files = Array.isArray(cfg.dataFiles) ? [...cfg.dataFiles] : ["data/profile.json"];
+    if (cfg.battlenet && cfg.battlenet.enabled) files.push("data/battlenet.json");
+    if (uploadApi()) files.push(`${uploadApi()}/characters`);
+    const datasets = (await Promise.all(files.map((f) => fetchJson(f)
+      .then((d) => ({ ...d, source: d.source || "addon" }))
+      .catch((e) => { console.warn("Skipping data source", f, e.message); return null; })))).filter(Boolean);
+    state.data = {
+      sample: datasets.some((d) => d.sample),
+      exportedAt: Math.max(0, ...datasets.map((d) => d.exportedAt || 0)) || null,
+      characters: mergeCharacters(datasets),
+    };
+    await mergeRecipeDatabases();
+  }
+
   async function init() {
     load();
     try {
@@ -869,22 +1128,7 @@
       console.warn("config.json missing, using defaults", e);
       state.config = { wowhead: { enabled: true, tooltips: true } };
     }
-    const cfg = state.config;
-    const files = Array.isArray(cfg.dataFiles) && cfg.dataFiles.length ? [...cfg.dataFiles] : ["data/profile.json"];
-    if (cfg.battlenet && cfg.battlenet.enabled) files.push("data/battlenet.json");
-    const datasets = (await Promise.all(files.map((f) => fetchJson(f)
-      .then((d) => ({ ...d, source: d.source || "addon" }))
-      .catch((e) => { console.warn("Skipping data file", f, e.message); return null; })))).filter(Boolean);
-    if (!datasets.length) {
-      $("#recipes").innerHTML = `<div class="empty">No profession data published yet.<br><span class="small">Type <code>/ph</code> in game and save the export as <code>docs/data/profile.json</code>.</span></div>`;
-      return;
-    }
-    state.data = {
-      sample: datasets.some((d) => d.sample),
-      exportedAt: Math.max(...datasets.map((d) => d.exportedAt || 0)) || null,
-      characters: mergeCharacters(datasets),
-    };
-    await mergeRecipeDatabases();
+    await loadData();
     readHash();
     $("#search").value = state.query;
     setupTooltips();

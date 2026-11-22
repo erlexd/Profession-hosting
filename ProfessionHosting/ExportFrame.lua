@@ -78,7 +78,7 @@ local function createFrame()
   hint:SetPoint("LEFT", selectAll, "RIGHT", 12, 0)
   hint:SetPoint("RIGHT", done, "LEFT", -12, 0)
   hint:SetJustifyH("LEFT")
-  hint:SetText("Ctrl+C to copy, then paste it into docs/data/profile.json in your repo.")
+  hint:SetText("Ctrl+C to copy, then paste it on the website's Upload tab (or into docs/data/profile.json).")
 
   tinsert(UISpecialFrames, "ProfessionHostingExportFrame") -- Escape closes it
   return f
