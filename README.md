@@ -8,7 +8,8 @@ It has two parts:
 | Folder | What it is |
 | --- | --- |
 | `ProfessionHosting/` | The in-game addon. It records your skill levels, known recipes and recipes you're missing, and exports them as JSON. |
-| `docs/` | A static website for GitHub Pages. Visitors browse and search your recipes, then send a request as an in-game whisper, a GitHub issue or plain text. |
+| `docs/` | A static website for GitHub Pages. Visitors browse and search your recipes, browse every character by realm, then send a request as an in-game whisper, a GitHub issue or plain text. |
+| `tools/` | `import_savedvariables.py` copies the addon's export into the site. `battlenet_sync.py` pulls professions from the Battle.net API (once Blizzard supports WoW Forever, see below). |
 
 ## 1. Install the addon
 
@@ -87,13 +88,16 @@ Edit `docs/config.json`:
 | Key | Meaning |
 | --- | --- |
 | `siteTitle`, `tagline` | Heading and text at the top of the page |
-| `whisperTarget` | Character that visitors whisper. Empty means the character shown on the page |
+| `whisperTarget` | Character that visitors whisper. Empty means each request goes to the character that crafts it |
 | `discord` | Your Discord name, shown next to the request options. Empty hides it |
 | `githubRepo` | `owner/repo` that receives "Post request on GitHub" issues. Empty hides the button |
 | `wowhead.enabled` | Link recipe and reagent names to Wowhead |
 | `wowhead.tooltips` | Show Wowhead hover tooltips and icons |
 | `wowhead.base` | Wowhead database to link to, e.g. `https://www.wowhead.com/classic` |
 | `recipeDatabases` | Optional extra recipe lists, see below |
+| `dataFiles` | Export files to show. Default `["data/profile.json"]`. Add more to host friends or guildmates, see below |
+| `armoryUrl` | Optional link to each character's official Armory page. Placeholders: `{name}`, `{nameLower}`, `{realm}`, `{realmSlug}` |
+| `battlenet` | Battle.net API sync, see below |
 
 The included `docs/data/profile.json` is sample data (`"sample": true` shows a banner). It's replaced the
 first time you publish your own export.
@@ -109,6 +113,52 @@ request list on the page, then:
 - **Copy as plain text**: for Discord or anywhere else.
 
 The page also adds up the materials needed for the requested crafts, so people can bring their own.
+
+### Characters & realms tab
+
+The second tab lists every character in the site's data, grouped by realm, with their professions and
+skill levels. Visitors can filter by realm and profession, and search by character, guild or recipe.
+A recipe search shows **who can craft it**, best skill first. Clicking a character or crafter opens their recipes.
+
+To host more than your own alts (a guild or friends' crafting page), have each person send you their
+`/ph` export, save it as e.g. `docs/data/friends/leafy.json`, and list it in `config.json`:
+
+```json
+"dataFiles": ["data/profile.json", "data/friends/leafy.json"]
+```
+
+When the same character appears in several files, the page merges them: the newest skill levels win and
+recipe lists are combined. Requests for different crafters become separate whispers, one per crafter.
+
+### Battle.net connection
+
+A static GitHub Pages site can't log people in to Battle.net. Blizzard's sign-in and API both need a
+client secret, which can't be put in a public page. Instead, a GitHub Action
+(`.github/workflows/battlenet-sync.yml`) holds the secret and fetches your characters from the
+Blizzard **Profile API** once a day. It writes `docs/data/battlenet.json`, and the page merges that
+with the addon export. Characters from it get a "Battle.net" badge.
+
+**Current status (November 2026): this doesn't work for WoW Forever yet.** Blizzard hasn't published a
+Forever namespace. Community tests get `403 Forbidden` for every Forever namespace tried, and the
+Classic Era API has no professions endpoint at all. The sync checks for this and leaves the site
+unchanged until the API answers. The addon stays the main source, and the only one that knows about
+recipes you're missing.
+
+Setup, for when it becomes available:
+
+1. Create an API client at https://develop.battle.net/access/clients (any redirect URL is fine).
+2. In this repo: **Settings → Secrets and variables → Actions**, add `BLIZZARD_CLIENT_ID` and
+   `BLIZZARD_CLIENT_SECRET`.
+3. Run **Actions → Battle.net sync → Run workflow** with **probe** ticked. It lists which namespaces
+   answer for your region.
+4. In `docs/config.json`, set `battlenet.enabled` to `true`, set `namespace` (and `staticNamespace`
+   for recipe details) to the ones that work, and list your characters:
+
+   ```json
+   "characters": [{ "name": "Yourname", "realm": "Your Realm" }]
+   ```
+
+After that it runs daily, or whenever you start it from the Actions tab.
 
 ### Optional: recipe databases
 
@@ -126,6 +176,23 @@ can't report, add a JSON file per profession and register it in `config.json`:
 ```
 
 Each entry whose name isn't in your export is shown as "Not learned yet".
+
+## Tests
+
+```bash
+pip install lupa
+```
+
+```bash
+python tests/run_addon_test.py
+```
+
+```bash
+python tests/test_battlenet_sync.py
+```
+
+The first runs the addon against a fake WoW API (`--write-sample` regenerates the sample data). The second runs
+the Battle.net sync against a fake Blizzard API.
 
 ## Export format
 

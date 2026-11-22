@@ -1,0 +1,62 @@
+name: Battle.net sync
+
+# Pulls character professions from the Blizzard API into docs/data/battlenet.json.
+# Needs repository secrets BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET, and
+# "battlenet.enabled": true in docs/config.json. Without them it does nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Only test which API namespaces answer"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 5 * * *" # daily
+
+permissions:
+  contents: write
+
+concurrency:
+  group: battlenet-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+      BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check setup
+        id: check
+        run: |
+          if [ -z "$BLIZZARD_CLIENT_ID" ] || [ -z "$BLIZZARD_CLIENT_SECRET" ]; then
+            echo "::notice::Add BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET repository secrets to enable the Battle.net sync."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Probe namespaces
+        if: steps.check.outputs.ready == 'true' && inputs.probe
+        run: python3 tools/battlenet_sync.py --probe
+
+      - name: Sync characters
+        if: steps.check.outputs.ready == 'true' && !inputs.probe
+        run: python3 tools/battlenet_sync.py
+
+      - name: Commit changes
+        if: steps.check.outputs.ready == 'true' && !inputs.probe
+        run: |
+          if [ -n "$(git status --porcelain docs/data/battlenet.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/data/battlenet.json
+            git commit -m "Update Battle.net profession data"
+            git push
+          else
+            echo "No changes."
+          fi

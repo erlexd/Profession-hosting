@@ -128,7 +128,7 @@
        "source": "Trainer"
       }
      ],
-     "scannedAt": 1795384994,
+     "scannedAt": 1795386205,
      "skill": 290
     },
     {
@@ -261,7 +261,7 @@
        "spellId": 17574
       }
      ],
-     "scannedAt": 1795384994,
+     "scannedAt": 1795386205,
      "skill": 300
     },
     {
@@ -340,7 +340,7 @@
        ]
       }
      ],
-     "scannedAt": 1795384994,
+     "scannedAt": 1795386205,
      "skill": 285
     },
     {
@@ -364,10 +364,180 @@
    ],
    "race": "Gnome",
    "realm": "Forever",
-   "updatedAt": 1795384994
+   "updatedAt": 1795386205
+  },
+  {
+   "name": "Smithy",
+   "realm": "Forever",
+   "class": "Warrior",
+   "classFile": "WARRIOR",
+   "race": "Dwarf",
+   "faction": "Alliance",
+   "level": 60,
+   "professions": [
+    {
+     "name": "Blacksmithing",
+     "skill": 300,
+     "maxSkill": 300,
+     "recipes": [
+      {
+       "name": "Arcanite Reaper",
+       "itemId": 12784,
+       "category": "Weapon",
+       "difficulty": "medium",
+       "learned": true,
+       "reagents": []
+      },
+      {
+       "name": "Lionheart Helm",
+       "itemId": 12640,
+       "category": "Armor",
+       "difficulty": "optimal",
+       "learned": true,
+       "reagents": []
+      },
+      {
+       "name": "Dense Sharpening Stone",
+       "itemId": 12404,
+       "category": "Trade Goods",
+       "difficulty": "trivial",
+       "learned": true,
+       "reagents": [
+        {
+         "name": "Dense Stone",
+         "itemId": 12365,
+         "count": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Mining",
+     "skill": 300,
+     "maxSkill": 300,
+     "recipes": []
+    }
+   ],
+   "updatedAt": 1795213405
+  },
+  {
+   "name": "Leafy",
+   "realm": "Spirit Bound",
+   "class": "Druid",
+   "classFile": "DRUID",
+   "race": "Night Elf",
+   "faction": "Alliance",
+   "level": 58,
+   "guild": "Crafters United",
+   "professions": [
+    {
+     "name": "Leatherworking",
+     "skill": 290,
+     "maxSkill": 300,
+     "recipes": [
+      {
+       "name": "Devilsaur Gauntlets",
+       "itemId": 15063,
+       "category": "Armor",
+       "difficulty": "optimal",
+       "learned": true,
+       "reagents": []
+      },
+      {
+       "name": "Rugged Armor Kit",
+       "itemId": 15564,
+       "category": "Trade Goods",
+       "difficulty": "trivial",
+       "learned": true,
+       "reagents": []
+      }
+     ]
+    },
+    {
+     "name": "Skinning",
+     "skill": 300,
+     "maxSkill": 300,
+     "recipes": []
+    },
+    {
+     "name": "Cooking",
+     "skill": 150,
+     "maxSkill": 225,
+     "recipes": []
+    }
+   ],
+   "updatedAt": 1794867805
+  },
+  {
+   "name": "Brewmaster",
+   "realm": "Spirit Bound",
+   "class": "Mage",
+   "classFile": "MAGE",
+   "race": "Undead",
+   "faction": "Horde",
+   "level": 60,
+   "professions": [
+    {
+     "name": "Enchanting",
+     "skill": 300,
+     "maxSkill": 300,
+     "recipes": [
+      {
+       "name": "Enchant Weapon - Crusader",
+       "spellId": 20034,
+       "difficulty": "medium",
+       "learned": true,
+       "reagents": [
+        {
+         "name": "Large Brilliant Shard",
+         "itemId": 14344,
+         "count": 4
+        },
+        {
+         "name": "Righteous Orb",
+         "itemId": 12811,
+         "count": 2
+        }
+       ]
+      },
+      {
+       "name": "Enchant Chest - Major Health",
+       "spellId": 20026,
+       "difficulty": "easy",
+       "learned": true,
+       "reagents": []
+      }
+     ]
+    },
+    {
+     "name": "Alchemy",
+     "skill": 300,
+     "maxSkill": 300,
+     "recipes": [
+      {
+       "name": "Major Mana Potion",
+       "itemId": 13444,
+       "category": "Potions",
+       "difficulty": "medium",
+       "learned": true,
+       "reagents": []
+      },
+      {
+       "name": "Flask of Supreme Power",
+       "itemId": 13512,
+       "category": "Flasks",
+       "difficulty": "optimal",
+       "learned": true,
+       "reagents": []
+      }
+     ]
+    }
+   ],
+   "updatedAt": 1795299805
   }
  ],
- "exportedAt": 1795384994,
+ "exportedAt": 1795386205,
  "format": "profession-hosting",
  "game": "World of Warcraft Forever",
  "version": 1

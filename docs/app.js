@@ -27,6 +27,8 @@
     prof: null,
     filter: "all",
     query: "",
+    view: "recipes",
+    dir: { realm: "", prof: "", query: "" },
     basket: [],
     name: "",
     note: "",
@@ -129,6 +131,60 @@
   const professions = () => (currentChar() ? currentChar().professions || [] : []);
   const currentProf = () => professions().find((p) => p.name === state.prof) || professions()[0] || null;
   const charKey = (c) => `${c.name}-${c.realm}`;
+  const classColor = (c) => CLASS_COLORS[c && c.classFile] || "var(--gold)";
+  const realmSlug = (r) => String(r || "").toLowerCase().replace(/'/g, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  // config.armoryUrl, e.g. "https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/{realmSlug}/{nameLower}"
+  function armoryUrl(c) {
+    const t = state.config.armoryUrl;
+    if (!t || !c) return null;
+    return t.replace(/\{name\}/g, encodeURIComponent(c.name || ""))
+      .replace(/\{nameLower\}/g, encodeURIComponent((c.name || "").toLowerCase()))
+      .replace(/\{realm\}/g, encodeURIComponent(c.realm || ""))
+      .replace(/\{realmSlug\}/g, realmSlug(c.realm));
+  }
+
+  // Combines characters from several exports (addon files, Battle.net sync).
+  // The same character in two files is merged: newest skill levels win and
+  // recipe lists are combined, keeping the most detailed version of each recipe.
+  function mergeCharacters(datasets) {
+    const byKey = new Map();
+    const copyProf = (p, c) => ({ ...p, scannedAt: p.scannedAt || c.updatedAt || 0, recipes: (p.recipes || []).map((r) => ({ ...r })) });
+    for (const d of datasets) {
+      for (const c of d.characters || []) {
+        const key = charKey(c).toLowerCase();
+        const cur = byKey.get(key);
+        if (!cur) {
+          byKey.set(key, { ...c, sources: [d.source], professions: (c.professions || []).map((p) => copyProf(p, c)) });
+          continue;
+        }
+        if (!cur.sources.includes(d.source)) cur.sources.push(d.source);
+        const newer = (c.updatedAt || 0) > (cur.updatedAt || 0);
+        for (const f of ["level", "class", "classFile", "race", "faction", "guild", "updatedAt"]) {
+          if (c[f] != null && (newer || cur[f] == null)) cur[f] = c[f];
+        }
+        for (const p of c.professions || []) {
+          const ep = cur.professions.find((x) => x.name === p.name);
+          if (!ep) { cur.professions.push(copyProf(p, c)); continue; }
+          if ((p.scannedAt || c.updatedAt || 0) > (ep.scannedAt || 0)) {
+            if (p.skill != null) ep.skill = p.skill;
+            if (p.maxSkill != null) ep.maxSkill = p.maxSkill;
+            ep.scannedAt = p.scannedAt || c.updatedAt;
+          }
+          const byName = new Map(ep.recipes.map((r) => [r.name, r]));
+          for (const r of p.recipes || []) {
+            const e = byName.get(r.name);
+            if (!e) { const n = { ...r }; ep.recipes.push(n); byName.set(r.name, n); continue; }
+            for (const [k, v] of Object.entries(r)) {
+              if (e[k] == null || (Array.isArray(e[k]) && !e[k].length && Array.isArray(v))) e[k] = v;
+            }
+            if (r.learned !== false) e.learned = true;
+          }
+        }
+      }
+    }
+    return [...byKey.values()];
+  }
 
   async function fetchJson(url) {
     const res = await fetch(url, { cache: "no-store" });
@@ -157,19 +213,31 @@
   // ---------------------------------------------------------------- hash state
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
-    const c = parseInt(h.get("c"), 10);
-    if (!Number.isNaN(c) && chars()[c]) state.charIndex = c;
+    const c = (h.get("c") || "").toLowerCase();
+    const idx = chars().findIndex((x) => charKey(x).toLowerCase() === c);
+    if (idx >= 0) state.charIndex = idx;
     if (h.get("p")) state.prof = h.get("p");
+    state.view = h.get("v") === "characters" ? "characters" : "recipes";
+    state.dir.realm = h.get("dr") || "";
+    state.dir.prof = h.get("dp") || "";
+    state.dir.query = h.get("dq") || "";
     if (["all", "known", "missing"].includes(h.get("f"))) state.filter = h.get("f");
     state.query = h.get("q") || "";
   }
 
   function writeHash() {
     const h = new URLSearchParams();
-    if (state.charIndex) h.set("c", state.charIndex);
-    if (currentProf()) h.set("p", currentProf().name);
-    if (state.filter !== "all") h.set("f", state.filter);
-    if (state.query) h.set("q", state.query);
+    if (state.view === "characters") {
+      h.set("v", "characters");
+      if (state.dir.realm) h.set("dr", state.dir.realm);
+      if (state.dir.prof) h.set("dp", state.dir.prof);
+      if (state.dir.query) h.set("dq", state.dir.query);
+    } else {
+      if (state.charIndex && currentChar()) h.set("c", charKey(currentChar()));
+      if (currentProf()) h.set("p", currentProf().name);
+      if (state.filter !== "all") h.set("f", state.filter);
+      if (state.query) h.set("q", state.query);
+    }
     const s = h.toString();
     history.replaceState(null, "", s ? `#${s}` : location.pathname + location.search);
   }
@@ -184,7 +252,8 @@
     const c = currentChar();
     const card = $("#char-card");
     if (!c) { card.hidden = true; return; }
-    const color = CLASS_COLORS[c.classFile] || "var(--gold)";
+    const color = classColor(c);
+    const armory = armoryUrl(c);
     const options = chars().length > 1
       ? `<select id="char-select" aria-label="Character">${chars().map((x, i) => `<option value="${i}" ${i === state.charIndex ? "selected" : ""}>${esc(x.name)} – ${esc(x.realm)}</option>`).join("")}</select>`
       : "";
@@ -193,11 +262,26 @@
       <div>
         <div class="name" style="color:${color}">${esc(c.name)} ${options}</div>
         <div class="sub">${[c.level && `Level ${c.level}`, c.race, c.class].filter(Boolean).map(esc).join(" ")} · ${esc(c.realm || "")}${c.faction ? ` · ${esc(c.faction)}` : ""}</div>
-        <div class="sub" title="${esc(fmtDate(c.updatedAt))}">Updated ${esc(ago(c.updatedAt || state.data.exportedAt))}</div>
+        ${c.guild ? `<div class="sub">&lt;${esc(c.guild)}&gt;</div>` : ""}
+        <div class="sub" title="${esc(fmtDate(c.updatedAt))}">Updated ${esc(ago(c.updatedAt || state.data.exportedAt))}${sourceBadges(c)}${armory ? ` · <a href="${esc(armory)}" target="_blank" rel="noopener">Armory</a>` : ""}</div>
       </div>`;
     const sel = $("#char-select");
-    if (sel) sel.addEventListener("change", () => { state.charIndex = +sel.value; state.prof = null; render(); });
+    if (sel) sel.addEventListener("change", () => { state.charIndex = +sel.value; state.prof = null; state.query = ""; $("#search").value = ""; render(); });
     $("#footer-updated").textContent = state.data.exportedAt ? `Last export: ${fmtDate(state.data.exportedAt)}.` : "";
+  }
+
+  function sourceBadges(c) {
+    return (c.sources || []).includes("battlenet") ? ' <span class="badge" title="Synced from the Battle.net API">Battle.net</span>' : "";
+  }
+
+  function renderTabs() {
+    for (const t of document.querySelectorAll(".tabs [data-view]")) {
+      t.setAttribute("aria-selected", String(t.dataset.view === state.view));
+    }
+    $("#tab-count").textContent = chars().length;
+    $("#view-recipes").hidden = state.view !== "recipes";
+    $("#view-characters").hidden = state.view !== "characters";
+    $("#char-card").hidden = state.view !== "recipes" || !currentChar();
   }
 
   function renderProfList() {
@@ -344,6 +428,135 @@
     out.innerHTML = html;
   }
 
+  // ---------------------------------------------------------------- render: characters & realms
+  const knownRecipes = (p) => (p.recipes || []).filter((r) => !isMissing(r));
+  const sortByName = (a, b) => String(a).localeCompare(String(b));
+
+  function fillSelect(sel, values, allLabel, current) {
+    sel.innerHTML = `<option value="">${esc(allLabel)}</option>` +
+      values.map((v) => `<option value="${esc(v)}" ${v === current ? "selected" : ""}>${esc(v)}</option>`).join("");
+    sel.value = values.includes(current) ? current : "";
+  }
+
+  function charTile(c, index, highlightProf) {
+    const color = classColor(c);
+    const armory = armoryUrl(c);
+    const profs = [...(c.professions || [])].sort((a, b) =>
+      (b.name === highlightProf) - (a.name === highlightProf) || knownRecipes(b).length - knownRecipes(a).length || sortByName(a.name, b.name));
+    return `<article class="char-tile">
+      <header class="tile-head">
+        <div class="crest" style="color:${color}">${esc((c.name || "?").charAt(0))}</div>
+        <div class="tile-id">
+          <button type="button" class="tile-name" data-open="${index}" style="color:${color}">${esc(c.name)}</button>
+          <div class="sub">${[c.level && `Level ${c.level}`, c.race, c.class].filter(Boolean).map(esc).join(" ")}</div>
+          <div class="sub">${esc(c.realm || "")}${c.faction ? ` · ${esc(c.faction)}` : ""}${c.guild ? ` · &lt;${esc(c.guild)}&gt;` : ""}</div>
+        </div>
+      </header>
+      <ul class="tile-profs">
+        ${profs.length ? profs.map((p) => {
+          const pct = p.maxSkill ? Math.min(100, Math.round(((p.skill || 0) / p.maxSkill) * 100)) : 0;
+          const n = knownRecipes(p).length;
+          return `<li><button type="button" class="tile-prof${p.name === highlightProf ? " hl" : ""}" data-open="${index}" data-prof="${esc(p.name)}">
+            <span class="row"><span>${esc(p.name)}</span><span class="lvl">${esc(p.skill ?? "?")} / ${esc(p.maxSkill ?? "?")}</span></span>
+            <span class="bar"><span style="width:${pct}%"></span></span>
+            ${n ? `<span class="meta">${n} recipes</span>` : ""}
+          </button></li>`;
+        }).join("") : '<li class="muted small">No professions recorded</li>'}
+      </ul>
+      <footer class="tile-foot muted small">
+        <span title="${esc(fmtDate(c.updatedAt))}">Updated ${esc(ago(c.updatedAt))}</span>${sourceBadges(c)}
+        ${armory ? `<a href="${esc(armory)}" target="_blank" rel="noopener">Armory ↗</a>` : ""}
+      </footer>
+    </article>`;
+  }
+
+  // "Who can craft …": known recipes matching the query, with every character that knows them.
+  function crafterResults(list, q) {
+    const hits = new Map();
+    for (const { c, i } of list) {
+      for (const p of c.professions || []) {
+        if (state.dir.prof && p.name !== state.dir.prof) continue;
+        for (const r of knownRecipes(p)) {
+          if (!matches(r, q)) continue;
+          const key = `${p.name}|${r.name}`;
+          if (!hits.has(key)) hits.set(key, { r, prof: p.name, who: [] });
+          hits.get(key).who.push({ c, i, skill: p.skill });
+        }
+      }
+    }
+    return [...hits.values()].sort((a, b) => sortByName(a.r.name, b.r.name));
+  }
+
+  function renderDirectory() {
+    const all = chars().map((c, i) => ({ c, i }));
+    const realms = [...new Set(all.map(({ c }) => c.realm || "Unknown realm"))].sort(sortByName);
+    const profNames = [...new Set(all.flatMap(({ c }) => (c.professions || []).map((p) => p.name)))].sort(sortByName);
+    fillSelect($("#dir-realm"), realms, "All realms", state.dir.realm);
+    fillSelect($("#dir-prof"), profNames, "All professions", state.dir.prof);
+    state.dir.realm = $("#dir-realm").value;
+    state.dir.prof = $("#dir-prof").value;
+
+    const q = state.dir.query.trim().toLowerCase();
+    const inScope = all.filter(({ c }) =>
+      (!state.dir.realm || (c.realm || "Unknown realm") === state.dir.realm) &&
+      (!state.dir.prof || (c.professions || []).some((p) => p.name === state.dir.prof)));
+
+    const charHits = inScope.filter(({ c }) => !q || [c.name, c.realm, c.guild, c.class, c.race]
+      .some((v) => String(v || "").toLowerCase().includes(q)) || (c.professions || []).some((p) => p.name.toLowerCase().includes(q)));
+    const recipeHits = q ? crafterResults(inScope, q) : [];
+
+    const realmCount = new Set(inScope.map(({ c }) => c.realm)).size;
+    $("#dir-stats").textContent = `${inScope.length} character${inScope.length === 1 ? "" : "s"} on ${realmCount} realm${realmCount === 1 ? "" : "s"}`;
+
+    let html = "";
+    if (recipeHits.length) {
+      const shown = recipeHits.slice(0, 80);
+      html += section("Who can craft it", recipeHits.length, `<div class="who-list">${shown.map((h) => `
+        <div class="who-row">
+          <div class="who-recipe">${recipeLink(h.r)} <span class="muted small">${esc(h.prof)}</span></div>
+          <div class="who-crafters">${h.who.sort((a, b) => (b.skill || 0) - (a.skill || 0)).map((w) => `
+            <button type="button" class="chip" data-open="${w.i}" data-prof="${esc(h.prof)}" data-recipe="${esc(h.r.name)}">
+              <span style="color:${classColor(w.c)}">${esc(w.c.name)}</span><span class="muted">${esc(w.c.realm || "")}${w.skill != null ? ` · ${esc(w.skill)}` : ""}</span>
+            </button>`).join("")}</div>
+        </div>`).join("")}</div>${recipeHits.length > shown.length ? `<p class="muted small">Showing the first ${shown.length}. Narrow your search to see more.</p>` : ""}`);
+    }
+
+    if (charHits.length) {
+      const byRealm = new Map();
+      for (const h of charHits) {
+        const r = h.c.realm || "Unknown realm";
+        if (!byRealm.has(r)) byRealm.set(r, []);
+        byRealm.get(r).push(h);
+      }
+      const prof = state.dir.prof;
+      const skillIn = (c) => ((c.professions || []).find((p) => p.name === prof) || {}).skill || 0;
+      html += [...byRealm.keys()].sort(sortByName).map((realm) => {
+        const list = byRealm.get(realm).sort((a, b) => (prof ? skillIn(b.c) - skillIn(a.c) : 0) || sortByName(a.c.name, b.c.name));
+        return section(realm, `${list.length} character${list.length === 1 ? "" : "s"}`,
+          `<div class="tile-grid">${list.map(({ c, i }) => charTile(c, i, prof)).join("")}</div>`);
+      }).join("");
+    }
+
+    if (!html) html = `<div class="empty">No characters or recipes match${q ? ` “${esc(state.dir.query.trim())}”` : ""}.</div>`;
+    $("#dir-results").innerHTML = html;
+  }
+
+  function bindDirectory() {
+    let timer;
+    $("#dir-search").value = state.dir.query;
+    $("#dir-search").addEventListener("input", (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { state.dir.query = e.target.value; renderDirectory(); writeHash(); refreshTooltips(); }, 120);
+    });
+    for (const id of ["realm", "prof"]) {
+      $(`#dir-${id}`).addEventListener("change", (e) => { state.dir[id] = e.target.value; renderDirectory(); writeHash(); refreshTooltips(); });
+    }
+    $("#dir-results").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-open]");
+      if (b) openCharacter(+b.dataset.open, b.dataset.prof, b.dataset.recipe);
+    });
+  }
+
   // ---------------------------------------------------------------- basket
   function findRecipe(profName, recipeName) {
     const prof = professions().find((p) => p.name === profName);
@@ -359,8 +572,11 @@
     } else {
       const { r } = findRecipe(btn.dataset.prof, btn.dataset.recipe);
       if (!r) return;
+      const c = currentChar();
       state.basket.push({
         key,
+        crafter: c.name,
+        realm: c.realm,
         prof: btn.dataset.prof,
         name: r.name,
         kind: isMissing(r) ? "learn" : "craft",
@@ -378,14 +594,29 @@
     refreshTooltips();
   }
 
-  function whisperTarget() {
+  // Who to whisper for a request. config.whisperTarget (e.g. your main) wins;
+  // otherwise each crafter is whispered directly.
+  function whisperTarget(b) {
     const c = currentChar();
-    return (state.config.whisperTarget || (c && c.name) || "").trim();
+    return (state.config.whisperTarget || (b && b.crafter) || (c && c.name) || "").trim();
   }
 
-  function requestSentences() {
-    const crafts = state.basket.filter((b) => b.kind === "craft");
-    const learn = state.basket.filter((b) => b.kind === "learn");
+  function byTarget() {
+    const groups = new Map();
+    for (const b of state.basket) {
+      const t = whisperTarget(b);
+      if (!groups.has(t)) groups.set(t, []);
+      groups.get(t).push(b);
+    }
+    return groups;
+  }
+
+  const crafterLabel = (b) => (b.crafter ? `${b.crafter}${b.realm ? ` – ${b.realm}` : ""}` : "");
+  const multipleCrafters = () => new Set(state.basket.map(crafterLabel)).size > 1;
+
+  function requestSentences(items) {
+    const crafts = items.filter((b) => b.kind === "craft");
+    const learn = items.filter((b) => b.kind === "learn");
     const parts = [];
     const who = state.name.trim();
     parts.push(who ? `Hi, ${who} here!` : "Hi!");
@@ -428,10 +659,12 @@
     const lines = [];
     const crafts = state.basket.filter((b) => b.kind === "craft");
     const learn = state.basket.filter((b) => b.kind === "learn");
-    const c = currentChar();
-    lines.push(`Request for ${c ? `${c.name} (${c.realm})` : "you"}${state.name.trim() ? ` from ${state.name.trim()}` : ""}`);
-    if (crafts.length) { lines.push("", "Crafts:"); crafts.forEach((b) => lines.push(`- ${b.qty}x ${b.name} (${b.prof})`)); }
-    if (learn.length) { lines.push("", "Please learn:"); learn.forEach((b) => lines.push(`- ${b.name} (${b.prof})`)); }
+    const many = multipleCrafters();
+    const who = (b) => (many ? `${b.prof}, ${crafterLabel(b)}` : b.prof);
+    const first = state.basket[0];
+    lines.push(`Request${!many && first && first.crafter ? ` for ${crafterLabel(first)}` : ""}${state.name.trim() ? ` from ${state.name.trim()}` : ""}`);
+    if (crafts.length) { lines.push("", "Crafts:"); crafts.forEach((b) => lines.push(`- ${b.qty}x ${b.name} (${who(b)})`)); }
+    if (learn.length) { lines.push("", "Please learn:"); learn.forEach((b) => lines.push(`- ${b.name} (${who(b)})`)); }
     const mats = materials();
     if (mats.length) { lines.push("", "Materials needed:"); mats.forEach((m) => lines.push(`- ${m.count}x ${m.name}`)); }
     if (state.note.trim()) lines.push("", `Note: ${state.note.trim()}`);
@@ -441,15 +674,16 @@
   function githubUrl() {
     const repo = (state.config.githubRepo || "").trim();
     if (!repo || !state.basket.length) return null;
-    const c = currentChar();
     const crafts = state.basket.filter((b) => b.kind === "craft");
     const learn = state.basket.filter((b) => b.kind === "learn");
+    const many = multipleCrafters();
+    const who = (b) => (many ? `${b.prof}, ${crafterLabel(b)}` : b.prof);
     const title = `Request: ${state.basket.slice(0, 3).map((b) => b.name).join(", ")}${state.basket.length > 3 ? ` +${state.basket.length - 3} more` : ""}`;
     const md = [];
     md.push(`**Requested by:** ${state.name.trim() || "_(add your character name)_"}`);
-    if (c) md.push(`**Crafter:** ${c.name} – ${c.realm}`);
-    if (crafts.length) { md.push("", "### Crafts"); crafts.forEach((b) => md.push(`- [ ] ${b.qty}× ${b.name} _(${b.prof})_`)); }
-    if (learn.length) { md.push("", "### Please learn"); learn.forEach((b) => md.push(`- [ ] ${b.name} _(${b.prof})_`)); }
+    if (!many && state.basket[0].crafter) md.push(`**Crafter:** ${crafterLabel(state.basket[0])}`);
+    if (crafts.length) { md.push("", "### Crafts"); crafts.forEach((b) => md.push(`- [ ] ${b.qty}× ${b.name} _(${who(b)})_`)); }
+    if (learn.length) { md.push("", "### Please learn"); learn.forEach((b) => md.push(`- [ ] ${b.name} _(${who(b)})_`)); }
     const mats = materials();
     if (mats.length) { md.push("", "### Materials"); mats.forEach((m) => md.push(`- ${m.count}× ${m.name}`)); }
     if (state.note.trim()) md.push("", "### Note", state.note.trim());
@@ -465,7 +699,7 @@
 
     $("#basket-items").innerHTML = state.basket.map((b, i) => `
       <li>
-        <div><div class="bi-name">${esc(b.name)}</div><div class="bi-kind">${b.kind === "learn" ? "Please learn" : "Craft"} · ${esc(b.prof)}</div></div>
+        <div><div class="bi-name">${esc(b.name)}</div><div class="bi-kind">${b.kind === "learn" ? "Please learn" : "Craft"} · ${esc(b.prof)}${b.crafter ? ` · ${esc(b.crafter)}` : ""}</div></div>
         ${b.kind === "craft"
           ? `<span class="qty"><button type="button" data-qty="-1" data-i="${i}" aria-label="Less">−</button><span>${b.qty}</span><button type="button" data-qty="1" data-i="${i}" aria-label="More">+</button></span>`
           : "<span></span>"}
@@ -477,15 +711,18 @@
     $("#mats-list").innerHTML = mats.map((m) => `<li><b>${m.count}×</b> ${reagentLink(m)}</li>`).join("");
 
     if (!n) return;
-    const target = whisperTarget();
-    const message = requestSentences().join(" ");
-    const lines = splitChat(message, WHISPER_LIMIT - target.length);
-    $("#whisper-box").innerHTML = lines.map((l, i) => `
+    const whispers = [];
+    for (const [target, items] of byTarget()) {
+      for (const l of splitChat(requestSentences(items).join(" "), WHISPER_LIMIT - target.length)) whispers.push(`/w ${target} ${l}`);
+    }
+    $("#whisper-box").innerHTML = whispers.map((w, i) => `
       <div class="whisper-line">
-        <code>/w ${esc(target)} ${esc(l)}</code>
-        <button type="button" class="btn${i === 0 ? " primary" : ""}" data-copy-line="${i}">${lines.length > 1 ? `Copy ${i + 1}/${lines.length}` : "Copy whisper"}</button>
+        <code>${esc(w)}</code>
+        <button type="button" class="btn${i === 0 ? " primary" : ""}" data-copy-line="${i}">${whispers.length > 1 ? `Copy ${i + 1}/${whispers.length}` : "Copy whisper"}</button>
       </div>`).join("");
-    $("#whisper-box").dataset.lines = JSON.stringify(lines.map((l) => `/w ${target} ${l}`));
+    $("#whisper-box").dataset.lines = JSON.stringify(whispers);
+    const targets = [...byTarget().keys()];
+    const target = targets.length === 1 ? targets[0] : "each crafter";
 
     const gh = githubUrl();
     $("#gh-issue").hidden = !gh;
@@ -493,7 +730,7 @@
 
     const extra = [];
     if (state.config.discord) extra.push(`Discord: <strong>${esc(state.config.discord)}</strong>`);
-    extra.push(`Paste the whisper in game while ${esc(target)} is online${state.config.githubRepo ? ", or post it on GitHub (needs a free account) so it waits for me" : ""}.`);
+    extra.push(`Paste the whisper in game while ${esc(target)} is online${state.config.githubRepo ? ", or post it on GitHub (needs a free account) so it waits" : ""}.`);
     $("#contact-extra").innerHTML = extra.join("<br>");
   }
 
@@ -524,14 +761,36 @@
   function render() {
     if (!professions().some((p) => p.name === state.prof)) state.prof = professions()[0] ? professions()[0].name : null;
     renderHeader();
-    renderProfList();
-    renderRecipes();
+    renderTabs();
+    if (state.view === "characters") {
+      renderDirectory();
+    } else {
+      renderProfList();
+      renderRecipes();
+    }
     renderBasket();
     writeHash();
     refreshTooltips();
   }
 
+  function openCharacter(index, profName, query) {
+    state.view = "recipes";
+    state.charIndex = index;
+    state.prof = profName || null;
+    state.query = query || "";
+    $("#search").value = state.query;
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function bind() {
+    document.querySelector(".tabs").addEventListener("click", (e) => {
+      const t = e.target.closest("[data-view]");
+      if (!t || t.dataset.view === state.view) return;
+      state.view = t.dataset.view;
+      render();
+    });
+    bindDirectory();
     $("#prof-list").addEventListener("click", (e) => {
       const btn = e.target.closest(".prof-btn");
       if (!btn) return;
@@ -610,13 +869,21 @@
       console.warn("config.json missing, using defaults", e);
       state.config = { wowhead: { enabled: true, tooltips: true } };
     }
-    try {
-      state.data = await fetchJson("data/profile.json");
-    } catch (e) {
+    const cfg = state.config;
+    const files = Array.isArray(cfg.dataFiles) && cfg.dataFiles.length ? [...cfg.dataFiles] : ["data/profile.json"];
+    if (cfg.battlenet && cfg.battlenet.enabled) files.push("data/battlenet.json");
+    const datasets = (await Promise.all(files.map((f) => fetchJson(f)
+      .then((d) => ({ ...d, source: d.source || "addon" }))
+      .catch((e) => { console.warn("Skipping data file", f, e.message); return null; })))).filter(Boolean);
+    if (!datasets.length) {
       $("#recipes").innerHTML = `<div class="empty">No profession data published yet.<br><span class="small">Type <code>/ph</code> in game and save the export as <code>docs/data/profile.json</code>.</span></div>`;
-      console.error(e);
       return;
     }
+    state.data = {
+      sample: datasets.some((d) => d.sample),
+      exportedAt: Math.max(...datasets.map((d) => d.exportedAt || 0)) || null,
+      characters: mergeCharacters(datasets),
+    };
     await mergeRecipeDatabases();
     readHash();
     $("#search").value = state.query;

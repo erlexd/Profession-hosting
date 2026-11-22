@@ -4,10 +4,23 @@
   "whisperTarget": "",
   "discord": "",
   "githubRepo": "erlexd/Profession-hosting",
+  "armoryUrl": "",
   "wowhead": {
     "enabled": true,
     "tooltips": true,
     "base": "https://www.wowhead.com/classic"
   },
-  "recipeDatabases": {}
+  "recipeDatabases": {},
+  "dataFiles": [
+    "data/profile.json"
+  ],
+  "battlenet": {
+    "enabled": false,
+    "region": "us",
+    "namespace": "profile-forever-us",
+    "staticNamespace": "static-forever-us",
+    "locale": "en_US",
+    "recipeDetails": true,
+    "characters": []
+  }
 }

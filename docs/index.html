@@ -19,6 +19,10 @@
       </div>
       <div id="char-card" class="char-card"></div>
     </div>
+    <nav class="wrap tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" data-view="recipes" aria-selected="true">Recipes</button>
+      <button type="button" role="tab" data-view="characters" aria-selected="false">Characters &amp; realms <span id="tab-count" class="count"></span></button>
+    </nav>
   </header>
 
   <div id="sample-banner" class="wrap" hidden><div class="banner">
@@ -26,7 +30,7 @@
     <code>docs/data/profile.json</code> to show your own professions.
   </div></div>
 
-  <main class="wrap layout">
+  <main id="view-recipes" class="wrap layout">
     <nav id="prof-list" class="prof-list" aria-label="Professions"></nav>
 
     <section class="content" aria-live="polite">
@@ -44,6 +48,19 @@
       <div id="prof-head"></div>
       <div id="recipes"></div>
     </section>
+  </main>
+
+  <main id="view-characters" class="wrap directory" hidden>
+    <div class="toolbar">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="dir-search" placeholder="Search characters, guilds or recipes…" autocomplete="off">
+      </label>
+      <select id="dir-realm" aria-label="Realm"></select>
+      <select id="dir-prof" aria-label="Profession"></select>
+    </div>
+    <p id="dir-stats" class="muted small"></p>
+    <div id="dir-results"></div>
   </main>
 
   <footer class="wrap footer muted">

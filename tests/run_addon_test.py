@@ -29,6 +29,12 @@ assert any(r.get("spellId") == 20034 for r in profs["Enchanting"]["recipes"])
 print("addon test passed")
 
 if "--write-sample" in sys.argv:
+    # Add a few hand-written alts on other realms so the Characters & realms tab has something to show.
+    with open(os.path.join(HERE, "sample_alts.json"), encoding="utf-8") as f:
+        alts = json.load(f)
+    for alt in alts:
+        alt["updatedAt"] = data["exportedAt"] - alt.pop("ageDays") * 86400
+    data["characters"] += alts
     with open(os.path.join(ROOT, "docs", "data", "profile.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"sample": True, **data}, f, indent=1, ensure_ascii=False)
         f.write("\n")
