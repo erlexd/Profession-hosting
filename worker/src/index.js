@@ -4,6 +4,9 @@
 //   GET    /characters                    all uploaded characters (export format)
 //   POST   /characters                    upload/update one character
 //          body: { name, realm, data: <export from /ph>, editKey? }
+//          If data.scope is "profession" (the player exported only some
+//          professions), those professions are added to or replace the ones
+//          already stored; the character's other professions are kept.
 //   DELETE /characters/:realm/:name       remove a character
 //          header: X-Edit-Key: <key>   (or Authorization: Bearer <ADMIN_KEY>)
 //
@@ -228,6 +231,8 @@ async function upload(request, env) {
   if (!character.professions || !character.professions.length) {
     throw new HttpError(400, `${name} has no professions in this export. Open your profession windows in game, then export again.`);
   }
+  const partial = data.scope === "profession";
+  const uploaded = character.professions.map((p) => p.name);
 
   const key = objectKey(name, realm);
   const existing = await env.BUCKET.head(key);
@@ -244,6 +249,22 @@ async function upload(request, env) {
     keyHash = await sha256(editKey);
   }
 
+  if (existing && partial) {
+    const obj = await env.BUCKET.get(key);
+    let previous = null;
+    try { previous = obj ? JSON.parse(await obj.text()) : null; } catch { previous = null; }
+    if (previous) {
+      const replaced = new Set(uploaded.map(fold));
+      const kept = (previous.professions || []).filter((p) => !replaced.has(fold(p.name)));
+      character.professions = [...kept, ...character.professions]
+        .sort((a, b) => (b.recipes || []).length - (a.recipes || []).length || a.name.localeCompare(b.name))
+        .slice(0, 20);
+      for (const f of ["class", "classFile", "race", "faction", "guild", "level"]) {
+        if (character[f] == null && previous[f] != null) character[f] = previous[f];
+      }
+    }
+  }
+
   character.uploadedAt = Math.floor(Date.now() / 1000);
   await env.BUCKET.put(key, JSON.stringify(character), {
     httpMetadata: { contentType: "application/json" },
@@ -255,6 +276,7 @@ async function upload(request, env) {
     ok: true,
     created: !existing,
     editKey,
+    uploaded,
     character: { name: character.name, realm: character.realm, professions: character.professions.length, recipes },
   }, existing ? 200 : 201);
 }

@@ -696,7 +696,8 @@
         $("#up-key").value = body.editKey;
       }
       const c = body.character || {};
-      uploadMessage("ok", `<strong>${body.created ? "Uploaded" : "Updated"} ${esc(c.name || name)} – ${esc(c.realm || realm)}</strong>: ${esc(c.professions)} professions, ${esc(c.recipes)} recipes.
+      const only = data.scope === "profession" && Array.isArray(body.uploaded) ? body.uploaded.join(", ") : "";
+      uploadMessage("ok", `<strong>${body.created ? "Uploaded" : "Updated"} ${esc(c.name || name)} – ${esc(c.realm || realm)}</strong>${only ? ` (${esc(only)})` : ""}: ${esc(c.professions)} professions, ${esc(c.recipes)} recipes in total.${only ? " Your other professions stay as they were." : ""}
         ${body.editKey ? `<p>Your <strong>edit key</strong>. Save it somewhere safe: you need it to update or remove this character from another browser.</p>
           <div class="keybox"><code>${esc(body.editKey)}</code><button type="button" class="btn" data-copy-key="${esc(body.editKey)}">Copy key</button></div>
           <p class="muted small">This browser remembers it for you.</p>` : ""}

@@ -17,8 +17,6 @@ local SKILLS = {
 function GetSkillLineInfo(i) return unpack(SKILLS[i]) end
 
 local ns = LOAD(ADDON_DIR, {"Json.lua", "Scanner.lua", "ExportFrame.lua", "Core.lua"})
-local realShow = ns.ShowExport
-ns.ShowExport = function(text, summary) realShow(text, summary); EXPORT = text; SUMMARY = summary end
 FIRE("ADDON_LOADED", "ProfessionHosting")
 FIRE("PLAYER_LOGIN")
 
@@ -107,11 +105,56 @@ assert(filters.available == 1 and filters.unavailable == nil and filters.used ==
 
 FIRE("SKILL_LINES_CHANGED")
 SlashCmdList.PROFESSIONHOSTING("status")
+
+-- /ph opens the window on this character with every profession.
 SlashCmdList.PROFESSIONHOSTING("")
+local F = ns.exportFrame
+assert(F.charSelect:GetValue() == "Yourname-Forever", "defaults to the current character")
+assert(F.profSelect:GetValue() == "*", "defaults to all professions")
+local full = F.exportText
+local listed = {}
+for _, o in ipairs(F.profSelect.options) do listed[#listed + 1] = o.value end
+assert(table.concat(listed, ","):find("Enchanting") and table.concat(listed, ","):find("Mining"), "profession dropdown lists the character's professions")
+
+-- Picking one profession exports only that one, marked as a partial upload.
+F.profSelect:Choose("Enchanting")
+local ench = F.exportText
+assert(#ench < #full / 2, "one profession is much smaller")
+assert(ench:find('"scope":"profession"') and ench:find("Enchant Weapon - Crusader", 1, true), "has Enchanting")
+assert(not ench:find("Tailoring") and not ench:find("Alchemy"), "has nothing else")
+
+-- The choice is remembered, and /ph <profession> picks one directly.
+SlashCmdList.PROFESSIONHOSTING("")
+assert(F.profSelect:GetValue() == "Enchanting", "remembers the last profession")
+SlashCmdList.PROFESSIONHOSTING("tail")
+assert(F.profSelect:GetValue() == "Tailoring" and not F.exportText:find("Enchant "), "/ph tail -> Tailoring")
+SlashCmdList.PROFESSIONHOSTING("me")
+assert(F.profSelect:GetValue() == "*", "/ph me -> everything for this character")
+
+SlashCmdList.PROFESSIONHOSTING("all")
+EXPORT = F.exportText
+assert(not EXPORT:find('"scope"'), "full export has no scope")
 FIRE("PLAYER_LOGOUT")
-assert(ProfessionHostingDB.lastExport)
+assert(ProfessionHostingDB.lastExport and not ProfessionHostingDB.lastExport:find('"scope"'), "logout always saves the full export")
+
+-- Switching characters keeps the profession if the other character has it.
+ProfessionHostingDB.characters["Alt-Forever"] = { name = "Alt", realm = "Forever", professions = {
+  Enchanting = { name = "Enchanting", skill = 100, maxSkill = 150, recipes = { { name = "Enchant Bracer - Minor Health", learned = true, reagents = {} } } },
+} }
+SlashCmdList.PROFESSIONHOSTING("tailoring")
+local charValues = {}
+for _, o in ipairs(F.charSelect.options) do charValues[#charValues + 1] = o.value end
+assert(table.concat(charValues, ",") == "Yourname-Forever,Alt-Forever,*", "you first, then alts, then all: " .. table.concat(charValues, ","))
+F.charSelect:Choose("Alt-Forever")
+assert(F.profSelect:GetValue() == "*", "Alt has no Tailoring, so it falls back to all professions")
+F.profSelect:Choose("Enchanting")
+F.charSelect:Choose("Yourname-Forever")
+assert(F.profSelect:GetValue() == "Enchanting", "Enchanting is kept when switching back")
+F.charSelect:Choose("*")
+assert(F.exportText:find('"name":"Alt"', 1, true) and F.exportText:find('"name":"Yourname"', 1, true) and not F.exportText:find("Tailoring"), "all characters, Enchanting only")
+ProfessionHostingDB.characters["Alt-Forever"] = nil
+
 SlashCmdList.PROFESSIONHOSTING("hide yourname")
-SlashCmdList.PROFESSIONHOSTING("")
 SlashCmdList.PROFESSIONHOSTING("show Yourname-Forever")
 SlashCmdList.PROFESSIONHOSTING("bogus")
 return EXPORT

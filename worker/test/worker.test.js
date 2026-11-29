@@ -55,6 +55,37 @@ test("upload, list, update with key, delete", async () => {
   assert.deepEqual([...env.BUCKET.objects.keys()], ["characters/forever/smithy.json"]);
 });
 
+test("a single-profession upload is merged into the stored character", async () => {
+  const { env, call } = setup();
+  const full = exportOf("Yourname");
+  const up = await call("POST", "/characters", { name: "Yourname", realm: "Forever", data: full });
+  assert.equal(up.status, 201);
+  const before = JSON.parse(env.BUCKET.objects.get("characters/forever/yourname.json").body);
+  assert.ok(before.professions.length > 2);
+
+  const c = structuredClone(full.characters[0]);
+  c.professions = c.professions.filter((p) => p.name === "Enchanting");
+  c.professions[0].skill = 300;
+  c.professions[0].recipes.push({ name: "Enchant Weapon - Mighty Intellect", learned: true, reagents: [] });
+  const partial = { ...full, scope: "profession", characters: [c] };
+  const res = await call("POST", "/characters", { name: "Yourname", realm: "Forever", data: partial, editKey: up.body.editKey });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.uploaded, ["Enchanting"]);
+
+  const after = JSON.parse(env.BUCKET.objects.get("characters/forever/yourname.json").body);
+  assert.deepEqual(after.professions.map((p) => p.name).sort(), before.professions.map((p) => p.name).sort(), "other professions kept");
+  const ench = after.professions.find((p) => p.name === "Enchanting");
+  assert.equal(ench.skill, 300);
+  assert.ok(ench.recipes.some((r) => r.name === "Enchant Weapon - Mighty Intellect"));
+  assert.equal(res.body.character.professions, before.professions.length);
+
+  // A full export (no scope) still replaces everything, so dropped professions disappear.
+  const fullOnlyAlchemy = { ...full, characters: [{ ...full.characters[0], professions: full.characters[0].professions.filter((p) => p.name === "Alchemy") }] };
+  await call("POST", "/characters", { name: "Yourname", realm: "Forever", data: fullOnlyAlchemy, editKey: up.body.editKey });
+  const replaced = JSON.parse(env.BUCKET.objects.get("characters/forever/yourname.json").body);
+  assert.deepEqual(replaced.professions.map((p) => p.name), ["Alchemy"]);
+});
+
 test("rejects bad input", async () => {
   const { call } = setup();
   assert.equal((await call("POST", "/characters", "not json")).status, 400);

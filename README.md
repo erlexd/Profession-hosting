@@ -46,8 +46,10 @@ Commands:
 
 | Command | Does |
 | --- | --- |
-| `/ph` | Open the export window with all characters |
-| `/ph me` | Export only the current character |
+| `/ph` | Open the export window. Pick a **character** and a **profession** from the dropdowns |
+| `/ph <profession>` | Open it on one profession of this character, e.g. `/ph enchanting` or `/ph tail` |
+| `/ph me` | Every profession of this character |
+| `/ph all` | Every profession of all your characters |
 | `/ph status` | List what's been recorded |
 | `/ph hide <name>` / `/ph show <name>` | Leave a character out of `/ph` or put it back |
 | `/ph forget <name>` | Delete a character's data |
@@ -60,16 +62,19 @@ Use whichever of these is easier for you.
 
 Set up the upload server once (see [`worker/README.md`](worker/README.md)). Then anyone, you included:
 
-1. Types `/ph me` in game and presses **Ctrl+C**, or picks the addon's SavedVariables file
-   (`WTF\Account\<ACCOUNT>\SavedVariables\ProfessionHosting.lua`).
+1. Types `/ph`, picks a profession (or all of them) and presses **Ctrl+C**, or picks the addon's
+   SavedVariables file (`WTF\Account\<ACCOUNT>\SavedVariables\ProfessionHosting.lua`).
 2. Opens the site's **Upload** tab, pastes it, checks the character name and realm, and clicks **Upload**.
 
-Each character is stored on its own. The first upload gives an **edit key**, which is needed to update
+Uploading one profession at a time works: a single-profession export updates that profession and
+keeps the character's others. An "all professions" export replaces the character completely, which also
+removes professions you've dropped. Each character is stored on its own. The first upload gives an **edit key**, which is needed to update
 or remove that character later. The uploader's browser remembers it.
 
 **Option B: paste into the repo (no server needed)**
 
-1. Type `/ph`. The export is already selected, so press **Ctrl+C**.
+1. Type `/ph all`. The export is already selected, so press **Ctrl+C**. Use a full export here:
+   pasting replaces the whole file.
 2. On GitHub, open `docs/data/profile.json`, click the pencil (Edit), select everything, paste, and
    **Commit changes**.
 

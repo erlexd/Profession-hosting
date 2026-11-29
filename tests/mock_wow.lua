@@ -5,6 +5,7 @@ function CreateFrame(kind, name)
   f.RegisterEvent = function(self, e) EVENTS[e] = self end
   f.SetScript = function(self, s, fn) self["_" .. s] = fn end
   f.CreateFontString = function() return setmetatable({}, mt) end
+  f.CreateTexture = function() return setmetatable({}, mt) end
   f.SetText = function(self, t) self.text = t end
   if name then _G[name] = f end
   return f

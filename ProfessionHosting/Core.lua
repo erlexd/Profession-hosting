@@ -153,25 +153,33 @@ local function buildProfession(p)
   }
 end
 
-local function buildExport(onlyKey)
+-- opts.key: only this character (default: every character not hidden)
+-- opts.prof: only this profession. The export is then marked scope="profession"
+--            so the upload server adds it to the character instead of replacing it.
+local function buildExport(opts)
+  opts = opts or {}
   local characters, stats = {}, { chars = 0, profs = 0, known = 0, missing = 0 }
   for key, c in pairs(DB.characters) do
-    if (onlyKey and key == onlyKey) or (not onlyKey and not DB.hidden[key]) then
+    if (opts.key and key == opts.key) or (not opts.key and not DB.hidden[key]) then
       local profs = {}
       for _, p in pairs(c.professions or {}) do
-        local built = buildProfession(p)
-        local known, missing = countRecipes(built.recipes)
-        stats.known, stats.missing = stats.known + known, stats.missing + missing
-        profs[#profs + 1] = built
+        if not opts.prof or p.name == opts.prof then
+          local built = buildProfession(p)
+          local known, missing = countRecipes(built.recipes)
+          stats.known, stats.missing = stats.known + known, stats.missing + missing
+          profs[#profs + 1] = built
+        end
       end
       table.sort(profs, function(a, b) return #a.recipes > #b.recipes or (#a.recipes == #b.recipes and a.name < b.name) end)
       stats.profs = stats.profs + #profs
-      stats.chars = stats.chars + 1
-      characters[#characters + 1] = {
+      if #profs > 0 or not opts.prof then
+        stats.chars = stats.chars + 1
+        characters[#characters + 1] = {
         name = c.name, realm = c.realm, class = c.class, classFile = c.classFile,
-        race = c.race, faction = c.faction, level = c.level, updatedAt = c.updatedAt,
-        professions = profs,
-      }
+          race = c.race, faction = c.faction, level = c.level, updatedAt = c.updatedAt,
+          professions = profs,
+        }
+      end
     end
   end
   table.sort(characters, function(a, b) return (a.updatedAt or 0) > (b.updatedAt or 0) end)
@@ -180,20 +188,113 @@ local function buildExport(onlyKey)
     version = 1,
     game = "World of Warcraft Forever",
     exportedAt = time(),
+    scope = opts.prof and "profession" or nil,
     characters = characters,
   }
   return Json.Encode(export), stats
 end
+ns.BuildExport = function(opts) return buildExport(opts) end
 
-local function showExport(onlyKey)
-  local text, s = buildExport(onlyKey)
+---------------------------------------------------------------------------
+-- Export window (character + profession dropdowns)
+---------------------------------------------------------------------------
+local ALL = ns.EXPORT_ALL
+
+local function characterOptions()
+  local me = charKey()
+  local keys = {}
+  for key in pairs(DB.characters) do
+    if not DB.hidden[key] or key == me then keys[#keys + 1] = key end
+  end
+  table.sort(keys, function(a, b)
+    if a == b then return false end
+    if a == me then return true end
+    if b == me then return false end
+    return a < b
+  end)
+  local options = {}
+  for _, key in ipairs(keys) do
+    options[#options + 1] = { value = key, text = key == me and (key .. " (you)") or key }
+  end
+  if #keys > 1 then options[#options + 1] = { value = ALL, text = "All characters" } end
+  return options
+end
+
+local function professionOptions(selectedChar)
+  local totals, names = {}, {}
+  for key, c in pairs(DB.characters) do
+    if (selectedChar == ALL and not DB.hidden[key]) or key == selectedChar then
+      for name, p in pairs(c.professions or {}) do
+        local t = totals[name]
+        if not t then
+          t = { known = 0, skill = p.skill, maxSkill = p.maxSkill }
+          totals[name] = t
+          names[#names + 1] = name
+        end
+        local known, missing = countRecipes(buildProfession(p).recipes)
+        t.known = t.known + known
+        t.missing = (t.missing or 0) + missing
+      end
+    end
+  end
+  table.sort(names, function(a, b) return totals[a].known > totals[b].known or (totals[a].known == totals[b].known and a < b) end)
+  local options = { { value = ALL, text = "All professions" } }
+  for _, name in ipairs(names) do
+    local t = totals[name]
+    local text = name
+    if selectedChar ~= ALL and t.skill then text = ("%s %s/%s"):format(name, tostring(t.skill), tostring(t.maxSkill or "?")) end
+    if t.known > 0 then text = text .. (" - %d recipes"):format(t.known) end
+    options[#options + 1] = { value = name, text = text }
+  end
+  return options
+end
+
+local function exportFor(selectedChar, prof)
+  local opts = { key = selectedChar ~= ALL and selectedChar or nil, prof = prof ~= ALL and prof or nil }
+  local text, s = buildExport(opts)
   if s.chars == 0 then
-    say("nothing to export. Open each profession window (and visit trainers) first, or check /ph status for hidden characters.")
+    return "", "Nothing to export for this choice yet. Open the profession window in game first."
+  end
+  local who = opts.key or ("%d characters"):format(s.chars)
+  local what = opts.prof or ("%d professions"):format(s.profs)
+  local summary = ("%s - %s: %d known"):format(who, what, s.known)
+  if s.missing > 0 then summary = summary .. (", %d not learned"):format(s.missing) end
+  summary = summary .. (" (%d KB)"):format(math.ceil(#text / 1024))
+  return text, summary
+end
+
+local function showExport(selectedChar, prof)
+  if next(DB.characters) == nil then
+    say("nothing recorded yet. Open each of your profession windows (and visit trainers) first.")
     return
   end
-  DB.lastExport = text
-  ns.ShowExport(text, ("%d character(s), %d profession(s), %d known and %d not-yet-learned recipes (%d KB)."):format(
-    s.chars, s.profs, s.known, s.missing, math.ceil(#text / 1024)))
+  local me = charKey()
+  if not selectedChar then
+    selectedChar = DB.characters[me] and me or ALL
+  end
+  ns.OpenExport({
+    characters = characterOptions,
+    professions = professionOptions,
+    build = exportFor,
+    char = selectedChar,
+    prof = prof or DB.lastExportProfession or ALL,
+    remember = function(_, p) DB.lastExportProfession = p end,
+  })
+end
+
+-- "/ph ench" -> "Enchanting" (any recorded profession, case-insensitive prefix).
+local function findProfession(arg)
+  arg = (arg or ""):lower()
+  if arg == "" then return nil end
+  local found
+  for _, c in pairs(DB.characters) do
+    for name in pairs(c.professions or {}) do
+      local lower = name:lower()
+      if lower == arg then return name end
+      if lower:sub(1, #arg) == arg then found = found or name end
+    end
+  end
+  return found
 end
 
 ---------------------------------------------------------------------------
@@ -224,8 +325,9 @@ end
 
 local function printHelp()
   say("commands:")
-  DEFAULT_CHAT_FRAME:AddMessage("  /ph - export all characters (copy the text into your website repo)")
-  DEFAULT_CHAT_FRAME:AddMessage("  /ph me - export only this character")
+  DEFAULT_CHAT_FRAME:AddMessage("  /ph - open the export window (pick a character and a profession)")
+  DEFAULT_CHAT_FRAME:AddMessage("  /ph <profession> - export one profession of this character, e.g. /ph enchanting")
+  DEFAULT_CHAT_FRAME:AddMessage("  /ph all - export every profession of all your characters")
   DEFAULT_CHAT_FRAME:AddMessage("  /ph status - list what has been recorded")
   DEFAULT_CHAT_FRAME:AddMessage("  /ph hide <name> | /ph show <name> - leave a character out of /ph")
   DEFAULT_CHAT_FRAME:AddMessage("  /ph forget <name> - delete a character's data")
@@ -240,7 +342,9 @@ SlashCmdList.PROFESSIONHOSTING = function(input)
   if cmd == "" or cmd == "export" then
     showExport()
   elseif cmd == "me" then
-    showExport(charKey())
+    showExport(charKey(), ALL)
+  elseif cmd == "all" then
+    showExport(ALL, ALL)
   elseif cmd == "status" or cmd == "list" then
     printStatus()
   elseif cmd == "hide" or cmd == "show" or cmd == "forget" then
@@ -257,6 +361,8 @@ SlashCmdList.PROFESSIONHOSTING = function(input)
       DB.characters[key], DB.hidden[key] = nil, nil
       say("deleted data for " .. key .. ".")
     end
+  elseif findProfession(input:match("^%s*(.-)%s*$")) then
+    showExport(DB.characters[charKey()] and charKey() or ALL, findProfession(input:match("^%s*(.-)%s*$")))
   else
     printHelp()
   end
