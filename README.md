@@ -14,7 +14,24 @@ It has two parts:
 
 ## 1. Install the addon
 
-Copy the `ProfessionHosting` folder into your WoW Forever AddOns folder:
+**Easiest: one command, which also updates.** With [Node.js](https://nodejs.org) 18 or newer installed, run:
+
+```bash
+npx github:erlexd/Profession-hosting
+```
+
+It finds your WoW Forever folder, installs the addon (or updates it, removing old files), and remembers
+the folder for next time. Run the same command again whenever you want the latest version. If it can't
+find the game, give it your WoW folder:
+
+```bash
+npx github:erlexd/Profession-hosting --wow "D:\Games\World of Warcraft"
+```
+
+`--uninstall` removes the addon again. Nothing is published to npm: `npx` downloads it straight
+from this repository.
+
+**Or by hand:** copy the `ProfessionHosting` folder into your WoW Forever AddOns folder:
 
 ```
 World of Warcraft\_forever_\Interface\AddOns\ProfessionHosting\ProfessionHosting.toc
