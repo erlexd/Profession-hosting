@@ -14,22 +14,27 @@ It has two parts:
 
 ## 1. Install the addon
 
-**Easiest: one command, which also updates.** With [Node.js](https://nodejs.org) 18 or newer installed, run:
+**Easiest on Windows: one PowerShell line, which also updates.** Open PowerShell (Start menu → type
+"PowerShell") and paste:
 
-```bash
-npx github:erlexd/Profession-hosting
+```powershell
+irm https://raw.githubusercontent.com/erlexd/Profession-hosting/main/install.ps1 | iex
 ```
 
-It finds your WoW Forever folder, installs the addon (or updates it, removing old files), and remembers
-the folder for next time. Run the same command again whenever you want the latest version. If it can't
-find the game, give it your WoW folder:
+It finds your WoW Forever folder, downloads the latest addon from this repository and installs it,
+removing files from older versions. If it can't find the game, it asks for your World of Warcraft folder
+once and remembers it. Paste the same line again whenever you want to update. Nothing else needs to be
+installed. To remove the addon, run `$env:PH_UNINSTALL = 1` first, then the same line.
+
+**With Node.js (any OS):** with [Node.js](https://nodejs.org) 18 or newer:
 
 ```bash
-npx github:erlexd/Profession-hosting --wow "D:\Games\World of Warcraft"
+npx --allow-git=all github:erlexd/Profession-hosting
 ```
 
-`--uninstall` removes the addon again. Nothing is published to npm: `npx` downloads it straight
-from this repository.
+npm 12 and newer refuse to download packages from GitHub unless you pass `--allow-git=all`; older npm
+versions accept it too. Add `--wow "D:\Games\World of Warcraft"` if it can't find the game, or
+`--uninstall` to remove the addon.
 
 **Or by hand:** copy the `ProfessionHosting` folder into your WoW Forever AddOns folder:
 

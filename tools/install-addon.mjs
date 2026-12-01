@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Installs or updates the Profession Hosting addon in WoW Forever.
 //
-//   npx github:erlexd/Profession-hosting              install / update
-//   npx github:erlexd/Profession-hosting --wow "D:\Games\World of Warcraft"
+//   npx --allow-git=all github:erlexd/Profession-hosting              install / update
+//   npx --allow-git=all github:erlexd/Profession-hosting --wow "D:\Games\World of Warcraft"
 //
 // npx downloads the latest version of this repository each time, so running the
 // same command again is how you update. The WoW folder is found automatically
@@ -28,7 +28,7 @@ const option = (name) => {
 if (flag("--help") || flag("-h")) {
   console.log(`Profession Hosting addon installer
 
-Usage: npx github:erlexd/Profession-hosting [options]
+Usage: npx --allow-git=all github:erlexd/Profession-hosting [options]
 
   --wow <folder>   Your World of Warcraft folder, or its ${FLAVOR} folder
   --uninstall      Remove the addon
@@ -113,7 +113,7 @@ if (option("--wow")) {
   if (!game) {
     fail(`Couldn't find World of Warcraft Forever. Run it again with your WoW folder, e.g.:
 
-  npx github:erlexd/Profession-hosting --wow "C:\\Program Files (x86)\\World of Warcraft"`);
+  npx --allow-git=all github:erlexd/Profession-hosting --wow "C:\\Program Files (x86)\\World of Warcraft"`);
   }
 }
 
